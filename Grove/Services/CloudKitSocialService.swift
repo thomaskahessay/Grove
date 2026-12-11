@@ -172,7 +172,12 @@ class CloudKitSocialService {
     var error: String?
     /// True once NWPathMonitor reports no usable network path. Starts optimistic
     /// so the UI does not flash an offline state before the first path update arrives.
-    var isOffline: Bool = false
+    var isOffline: Bool = false {
+        didSet {
+            // The network came back: retry posts that failed while it was gone.
+            if oldValue && !isOffline { postQueue.retryWaiting() }
+        }
+    }
 
     // Interaction state
     var interactionsByWorkout: [String: InteractionSummary] = [:]
@@ -210,6 +215,7 @@ class CloudKitSocialService {
             }
         }
         pathMonitor.start(queue: DispatchQueue(label: "com.grove.networkMonitor"))
+        postQueue.service = self
     }
 
     deinit {
@@ -230,6 +236,10 @@ class CloudKitSocialService {
     /// `-GrovePreviewSocial`) so the social UI can be checked without iCloud. All
     /// CloudKit fetches become no-ops so the fake data isn't replaced or cleared.
     var isPreviewMode = false
+
+    /// Posts waiting to upload or retry. Owned here so every view that has the social
+    /// service can show and retry them.
+    let postQueue = PostRetryQueue()
 
     var iCloudAvailable: Bool {
         isPreviewMode || FileManager.default.ubiquityIdentityToken != nil
@@ -1001,13 +1011,44 @@ class CloudKitSocialService {
 
     // MARK: - Share Workout
 
-    /// Uploads the workout to the feed. Returns the new post's record name, or nil on failure.
-    @discardableResult
-    func shareWorkout(_ workout: Workout, user: User, prExerciseNames: Set<String> = []) async -> String? {
-        guard let myAppleUserID else { return nil }
+    /// The post's record name for a workout. Deterministic, so a retry that races a slow
+    /// success (or follows a lost response) can't create a second post: CloudKit refuses
+    /// to create a record whose ID already exists.
+    nonisolated static func postRecordName(for workoutID: UUID) -> String {
+        "post-\(workoutID.uuidString)"
+    }
+
+    enum PostUploadResult: Sendable {
+        case posted(recordName: String)
+        case failed(PostUploadFailure)
+    }
+
+    struct PostUploadFailure: Error, Sendable {
+        let message: String
+        /// Worth retrying on its own (network, iCloud busy, not signed in yet).
+        let isTransient: Bool
+        /// CloudKit's requested wait, when it gave one.
+        let retryAfter: TimeInterval?
+    }
+
+    /// Uploads the workout to the feed. Use `postQueue.post(...)`, which retries failures;
+    /// this is its single attempt.
+    func uploadPost(_ workout: Workout, prExerciseNames: Set<String>) async -> PostUploadResult {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-GroveFakePostSuccess") {
+            return .posted(recordName: Self.postRecordName(for: workout.id))
+        }
+        #endif
+        guard let myAppleUserID else {
+            return .failed(PostUploadFailure(message: "Grove hasn't connected to iCloud yet.", isTransient: true, retryAfter: nil))
+        }
+        let recordID = CKRecord.ID(recordName: Self.postRecordName(for: workout.id))
 
         do {
-            let record = CKRecord(recordType: RecordType.sharedWorkout)
+            #if DEBUG
+            try PostRetryQueue.debugFailureIfRequested()
+            #endif
+            let record = CKRecord(recordType: RecordType.sharedWorkout, recordID: recordID)
             record["userID"] = myAppleUserID as CKRecordValue
             record["workoutName"] = (workout.shareWorkoutName ? workout.name : "Workout") as CKRecordValue
             record["duration"] = (workout.shareDuration ? workout.duration : 0) as CKRecordValue
@@ -1056,11 +1097,39 @@ class CloudKitSocialService {
             let saved = try await publicDB.save(record)
             // Socializer counts real posts, not the pre-upload `isShared` flag.
             UserDefaults.standard.set(true, forKey: AchievementService.hasPostedWorkoutKey)
-            return saved.recordID.recordName
+            return .posted(recordName: saved.recordID.recordName)
+        } catch let ckError as CKError where ckError.code == .serverRecordChanged {
+            // The post already exists: an earlier attempt succeeded after all.
+            UserDefaults.standard.set(true, forKey: AchievementService.hasPostedWorkoutKey)
+            return .posted(recordName: recordID.recordName)
         } catch {
-            self.error = "Could not share workout: \(error.localizedDescription)"
-            return nil
+            return .failed(Self.uploadFailure(for: error))
         }
+    }
+
+    private static func uploadFailure(for error: Error) -> PostUploadFailure {
+        guard let ckError = error as? CKError else {
+            // URL/network errors and anything unexpected: worth another try.
+            return PostUploadFailure(message: error.localizedDescription, isTransient: true, retryAfter: nil)
+        }
+        let transient: Bool
+        switch ckError.code {
+        case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited,
+             .zoneBusy, .serverResponseLost, .notAuthenticated, .accountTemporarilyUnavailable,
+             .operationCancelled, .internalError:
+            transient = true
+        default:
+            transient = false
+        }
+        let message: String
+        if ckError.code == .notAuthenticated {
+            message = "Sign in to iCloud on this phone to post."
+        } else {
+            let detail = CloudKitSubscriptionManager.describe(ckError)
+            let capitalized = detail.hasPrefix("iCloud") ? detail : detail.prefix(1).uppercased() + String(detail.dropFirst())
+            message = capitalized.hasSuffix(".") || capitalized.hasSuffix(")") ? capitalized : capitalized + "."
+        }
+        return PostUploadFailure(message: message, isTransient: transient, retryAfter: ckError.retryAfterSeconds)
     }
 
     /// One post per friend to offer sunlight on: each friend's most recent post, friends who
@@ -1723,6 +1792,7 @@ class CloudKitSocialService {
                currentIdx > prevIdx {
                 await NotificationService.shared.checkAuthorizationStatus()
                 NotificationService.shared.scheduleConnectionMilestone(
+                    friendID: connection.friendID,
                     friendName: connection.friendName, level: connection.level, user: user
                 )
             }
@@ -1737,6 +1807,69 @@ class CloudKitSocialService {
             user.lastNotifiedRootLevels = updatedLevels
             try? context.save()
         }
+    }
+
+    // MARK: - Notification Targets
+
+    /// The post a tapped notification points at: from the loaded feed when it's there,
+    /// otherwise fetched from CloudKit (an older post, or a cold launch before the feed
+    /// loaded). The author's name comes from the grove, or from their profile record when
+    /// the grove hasn't loaded yet. Nil when the post can't be fetched (deleted, offline).
+    func sharedWorkoutItem(recordName: String, myUserID: String?) async -> SharedWorkoutItem? {
+        if let item = feedItems.first(where: { $0.id == recordName })
+            ?? mySharedWorkouts.first(where: { $0.id == recordName }) {
+            return item
+        }
+        if isPreviewMode { return nil }
+        guard let record = try? await publicDB.record(for: CKRecord.ID(recordName: recordName)),
+              record.recordType == RecordType.sharedWorkout else { return nil }
+
+        let userID = record["userID"] as? String ?? ""
+        let me = myAppleUserID ?? myUserID
+        var name = "Friend"
+        var image: Data?
+        if userID == me {
+            name = "You"
+            image = myProfileImageData
+        } else if let friend = friends.first(where: { $0.id == userID }) {
+            name = friend.displayName
+            image = friend.profileImageData
+        } else if !userID.isEmpty,
+                  let profileRecord = try? await fetchProfileRecord(CKRecord.ID(recordName: userID)) {
+            let profile = profileFromRecord(profileRecord)
+            name = profile.displayName
+            image = profile.profileImageData
+        }
+
+        // Interactions for the hero/garden; the detail screen also fetches its own.
+        if interactionsByWorkout[recordName] == nil {
+            await fetchInteractions(for: [recordName])
+        }
+
+        return SharedWorkoutItem(
+            id: recordName,
+            userID: userID,
+            friendName: name,
+            friendProfileImageData: image,
+            workoutName: record["workoutName"] as? String ?? "Workout",
+            templateCategory: record["templateCategory"] as? String,
+            duration: record["duration"] as? TimeInterval ?? 0,
+            exerciseCount: Int(record["exerciseCount"] as? Int64 ?? 0),
+            totalSets: Int(record["totalSets"] as? Int64 ?? 0),
+            completedAt: record["completedAt"] as? Date ?? Date(),
+            exercisesJSON: record["exercisesJSON"] as? String,
+            prCount: Int(record["prCount"] as? Int64 ?? 0),
+            prExerciseNames: Self.parsePRExerciseNames(record["prExerciseNamesJSON"] as? String)
+        )
+    }
+
+    /// The post an `Interaction` record (water/seed/sunlight) was left on.
+    func postRecordName(forInteraction recordName: String) async -> String? {
+        guard !isPreviewMode,
+              let record = try? await publicDB.record(for: CKRecord.ID(recordName: recordName)),
+              let postName = record["workoutRecordName"] as? String,
+              !postName.isEmpty else { return nil }
+        return postName
     }
 
     /// Fetches a single CloudKit record by ID — used by the push handler to resolve

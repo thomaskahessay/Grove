@@ -118,6 +118,7 @@ class NotificationService: NSObject {
             content.title = "Grove"
             content.body = "Today's workout: \(plan.template?.name ?? "Workout"). Let's grow!"
             content.sound = .default
+            content.userInfo = NotificationRoute.today.userInfo
 
             try? await center.add(UNNotificationRequest(
                 identifier: dayIdentifier(Self.dailyWorkoutID, for: date),
@@ -166,6 +167,7 @@ class NotificationService: NSObject {
                 content.title = "Grove"
                 content.body = "Plan your week ahead \u{2014} tap to set up your workouts!"
                 content.sound = .default
+                content.userInfo = NotificationRoute.today.userInfo
 
                 let trigger = UNCalendarNotificationTrigger(
                     dateMatching: sundayComponents,
@@ -190,6 +192,7 @@ class NotificationService: NSObject {
                 content.title = "Grove"
                 content.body = "You haven't planned your week yet. A few minutes now saves guesswork later!"
                 content.sound = .default
+                content.userInfo = NotificationRoute.today.userInfo
 
                 let trigger = UNCalendarNotificationTrigger(
                     dateMatching: mondayComponents,
@@ -219,6 +222,7 @@ class NotificationService: NSObject {
         content.title = "Grove"
         content.body = "You have a workout in progress \u{2014} continue or finish up?"
         content.sound = .default
+        content.userInfo = NotificationRoute.activeWorkout.userInfo
 
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: 900, // 15 minutes
@@ -256,6 +260,7 @@ class NotificationService: NSObject {
         content.body = body
         content.sound = .default
         content.interruptionLevel = .active
+        content.userInfo = NotificationRoute.activeWorkout.userInfo
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         center.add(UNNotificationRequest(identifier: Self.restTimerID, content: content, trigger: trigger))
@@ -285,6 +290,7 @@ class NotificationService: NSObject {
             content.title = "Grove"
             content.body = "Don't forget your creatine today!"
             content.sound = .default
+            content.userInfo = NotificationRoute.today.userInfo
 
             try? await center.add(UNNotificationRequest(
                 identifier: dayIdentifier(Self.creatineReminderID, for: date),
@@ -317,6 +323,7 @@ class NotificationService: NSObject {
         content.title = "Grove"
         content.body = "Your friends shared workouts today — water their plants!"
         content.sound = .default
+        content.userInfo = NotificationRoute.feed.userInfo
 
         let trigger = UNCalendarNotificationTrigger(
             dateMatching: DateComponents(hour: user.preferredEveningReminderHour, minute: user.preferredEveningReminderMinute),
@@ -334,7 +341,7 @@ class NotificationService: NSObject {
 
     // MARK: - Connection Milestone Notification
 
-    func scheduleConnectionMilestone(friendName: String, level: RootLevel, user: User) {
+    func scheduleConnectionMilestone(friendID: String, friendName: String, level: RootLevel, user: User) {
         let center = UNUserNotificationCenter.current()
 
         guard canDeliver,
@@ -346,6 +353,7 @@ class NotificationService: NSObject {
         content.title = "Grove"
         content.body = "Your roots with \(friendName) are now \(level.rawValue)!"
         content.sound = .default
+        content.userInfo = NotificationRoute.profile(userID: friendID).userInfo
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
 
@@ -399,5 +407,21 @@ extension NotificationService: UNUserNotificationCenterDelegate {
             return
         }
         completionHandler([.banner, .sound, .badge])
+    }
+
+    /// A tap on any Grove notification (local or CloudKit push, foreground, background or
+    /// cold launch). The route is parked on `NotificationRouter` for the UI to show.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let route = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+            ? NotificationRoute.from(userInfo: response.notification.request.content.userInfo)
+            : nil
+        if let route {
+            Task { @MainActor in NotificationRouter.shared.pending = route }
+        }
+        completionHandler()
     }
 }

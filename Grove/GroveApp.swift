@@ -97,10 +97,12 @@ struct GroveApp: App {
                 fatalError("[Grove] FATAL: Could not initialize any ModelContainer: \(error)")
             }
             AppDelegate.modelContainer = modelContainer
+            socialService.postQueue.configure(modelContainer: modelContainer)
             return // Skip migrations on fresh in-memory store
         }
 
         AppDelegate.modelContainer = modelContainer
+        socialService.postQueue.configure(modelContainer: modelContainer)
 
         // Seed built-in exercises on first launch
         let context = ModelContext(modelContainer)
@@ -177,6 +179,8 @@ struct GroveApp: App {
                     // their streak), since the feed only asks for posts from known people.
                     // Then new posts (for the Grove tab's badge) and their interactions.
                     await socialService.fetchFriends()
+                    // Posts that failed earlier (also after a restart) get another try.
+                    socialService.postQueue.retryWaiting()
                     await socialService.fetchFeed()
                     await socialService.checkAvailableSunlight()
                 }

@@ -460,24 +460,22 @@ struct WorkoutSummaryView: View {
             // The toggle remembers your last choice for the next workout.
             user.autoShareWorkouts = workout.isShared
         }
-        if workout.isShared, let user {
+        if workout.isShared {
             // Re-check at send time: interactions may have loaded since the pick.
             let target = sunlightCandidates.first {
                 $0.id == sunlightTargetID && socialService.interactionsByWorkout[$0.id]?.iSunlit != true
             }
             let prNames = workout.sharePRs ? prExerciseNames : []
+            let workout = workout
             Task {
-                // Post first: the sunlight must come from this workout's post, which only
-                // exists once the upload finishes.
-                if let postID = await socialService.shareWorkout(workout, user: user, prExerciseNames: prNames),
-                   let target {
-                    _ = await socialService.sendSunlight(
-                        to: target.id,
-                        recipientID: target.userID,
-                        fromWorkoutRecordName: postID
-                    )
-                }
-                await socialService.checkAvailableSunlight()
+                // The queue posts first, then sends the sunlight from that post (it can only
+                // come from a posted workout). A failed post keeps both and retries; the
+                // workout's detail screen and the feed show it with a Retry button.
+                await socialService.postQueue.post(
+                    workout,
+                    prExerciseNames: prNames,
+                    sunlightTarget: target.map { (postID: $0.id, recipientID: $0.userID) }
+                )
             }
         }
         // Friends see your new streak and workout count whether or not you posted.

@@ -6,6 +6,7 @@ struct WorkoutDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @Environment(WorkoutSessionManager.self) private var sessionManager
+    @Environment(CloudKitSocialService.self) private var socialService
     let workout: Workout
 
     @State private var shareData: ShareableData?
@@ -83,6 +84,11 @@ struct WorkoutDetailView: View {
             VStack(alignment: .leading, spacing: 24) {
                 // Header Stats
                 headerSection
+
+                // A post to the feed that hasn't gone through yet
+                if let pendingPost = socialService.postQueue.entry(for: workout.id) {
+                    PendingPostBanner(entry: pendingPost)
+                }
 
                 // How it felt (editable after the fact)
                 if workout.completedAt != nil {

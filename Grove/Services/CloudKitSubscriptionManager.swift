@@ -37,17 +37,19 @@ enum CloudKitSubscriptionManager {
                 .sorted { $0.id < $1.id }
                 .map { "\($0.id)=\($0.name)" }
                 .joined(separator: ";")
-            return "v3|\(myAppleUserID)|fa:\(friendActivityEnabled)|seed:\(seedsEnabled)|\(friendPart)"
+            return "v4|\(myAppleUserID)|fa:\(friendActivityEnabled)|seed:\(seedsEnabled)|\(friendPart)"
         }
     }
 
-    static let interactionSubscriptionID = "grove.sub.interaction.v1"
-    static let selfTestSubscriptionID = "grove.sub.selftest.v1"
+    nonisolated static let interactionSubscriptionID = "grove.sub.interaction.v1"
+    nonisolated static let selfTestSubscriptionID = "grove.sub.selftest.v1"
     /// `Interaction.type` of test records. Not an `InteractionType`, so every reader of
     /// interactions ignores it.
     static let testInteractionType = "pushTest"
-    private static let friendWorkoutPrefix = "grove.sub.friendWorkout.v2."
-    private static let seedPrefix = "grove.sub.seed.v2."
+    nonisolated private static let friendWorkoutPrefix = "grove.sub.friendWorkout.v2."
+    nonisolated private static let seedPrefix = "grove.sub.seed.v2."
+    /// `Interaction` field carried in seed pushes so a tap can open the post directly.
+    nonisolated private static let workoutRecordNameKey = "workoutRecordName"
     private static let ownedPrefix = "grove.sub."
 
     private static let friendWorkoutAlertKey = "GROVE_PUSH_FRIEND_WORKOUT"
@@ -119,6 +121,40 @@ enum CloudKitSubscriptionManager {
             print("[Grove] CKSubscription sync failed: \(error)")
             recordError("Couldn't reach iCloud alert subscriptions: \(describe(error))")
         }
+    }
+
+    // MARK: - Tap Routing
+
+    /// Where a tapped push from one of Grove's subscriptions should go. Friend-workout and
+    /// seed subscriptions are per friend, so the friend's ID is the subscription ID's suffix.
+    nonisolated static func route(
+        subscriptionID: String,
+        recordName: String,
+        recordFields: [String: Any]
+    ) -> NotificationRoute? {
+        if subscriptionID.hasPrefix(friendWorkoutPrefix) {
+            // The record that fired is the friend's new post.
+            let friendID = String(subscriptionID.dropFirst(friendWorkoutPrefix.count))
+            return .post(recordName: recordName, authorID: friendID)
+        }
+        if subscriptionID.hasPrefix(seedPrefix) {
+            let friendID = String(subscriptionID.dropFirst(seedPrefix.count))
+            // Seeds are left on your own posts. Pushes from subscriptions created before
+            // the field was added to the payload don't carry it: look the seed up instead.
+            if let postName = recordFields[workoutRecordNameKey] as? String, !postName.isEmpty {
+                return .post(recordName: postName, authorID: nil)
+            }
+            return .interaction(recordName: recordName, senderID: friendID)
+        }
+        if subscriptionID == interactionSubscriptionID {
+            // Silent today, so never tapped; if it ever carries an alert, open the post.
+            if let postName = recordFields[workoutRecordNameKey] as? String, !postName.isEmpty {
+                return .post(recordName: postName, authorID: nil)
+            }
+            return .interaction(recordName: recordName, senderID: nil)
+        }
+        // The self-test alert (sent from Notification Settings) just opens the app.
+        return nil
     }
 
     // MARK: - Diagnostics
@@ -286,6 +322,8 @@ enum CloudKitSubscriptionManager {
         info.alertLocalizationKey = seedAlertKey
         info.alertLocalizationArgs = ["message"]
         info.soundName = "default"
+        // Lets a tap open the post the seed was left on without a CloudKit fetch.
+        info.desiredKeys = [workoutRecordNameKey]
         subscription.notificationInfo = info
         return subscription
     }
@@ -301,5 +339,6 @@ enum CloudKitSubscriptionManager {
             && a?.alertLocalizationArgs == b?.alertLocalizationArgs
             && a?.soundName == b?.soundName
             && a?.shouldSendContentAvailable == b?.shouldSendContentAvailable
+            && (a?.desiredKeys ?? []) == (b?.desiredKeys ?? [])
     }
 }

@@ -105,11 +105,10 @@ struct ShareToFeedSheet: View {
         workout.shareWeights = shareWeights
         workout.sharePRs = sharePRs
 
-        if let user {
-            let prNames = sharePRs ? prExerciseNames : []
-            await socialService.shareWorkout(workout, user: user, prExerciseNames: prNames)
-            await socialService.updateMyStats(user: user)
-        }
+        // On failure the post stays queued and retries; the workout's detail screen shows
+        // it as not posted, with a Retry button.
+        let prNames = sharePRs ? prExerciseNames : []
+        await socialService.postQueue.post(workout, prExerciseNames: prNames)
 
         isSharing = false
         dismiss()

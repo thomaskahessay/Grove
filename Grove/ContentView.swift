@@ -90,6 +90,8 @@ struct ContentView: View {
             .task {
                 sessionManager.user = users.first
                 sessionManager.resumeIncompleteWorkout(context: modelContext)
+                // A cold launch from a notification parks its route before this ran.
+                handleNotificationRoute()
                 HealthKitManager.shared.checkAuthorizationStatus()
                 sessionManager.onWorkoutCompleted = { workout in
                     let calendar = Calendar.current
@@ -150,6 +152,10 @@ struct ContentView: View {
             .onChange(of: users.first?.appleUserID) {
                 sessionManager.user = users.first
             }
+            // A tapped notification: switch to its tab. The Grove tab opens posts and profiles.
+            .onChange(of: NotificationRouter.shared.pending) {
+                handleNotificationRoute()
+            }
             // A streak can break overnight while the app sits in memory, so check it
             // whenever the app comes back and when the day rolls over while it's open.
             .onChange(of: scenePhase) { _, phase in
@@ -160,6 +166,30 @@ struct ContentView: View {
             }
         } else {
             OnboardingContainerView()
+        }
+    }
+
+    /// Shows the tab for a tapped notification's route. Posts and profiles stay pending
+    /// for `SocialFeedView`, which pushes them onto its own navigation stack.
+    private func handleNotificationRoute() {
+        let router = NotificationRouter.shared
+        guard let route = router.pending else { return }
+        switch route {
+        case .today:
+            router.pending = nil
+            selectedTab = 0
+        case .feed:
+            router.pending = nil
+            selectedTab = 2
+        case .activeWorkout:
+            router.pending = nil
+            if sessionManager.hasActiveWorkout, !sessionManager.isFullScreenPresented {
+                sessionManager.expandWorkout()
+            }
+        case .post, .interaction, .profile:
+            // The full-screen workout would hide the post; it stays in the tab bar.
+            if sessionManager.isFullScreenPresented { sessionManager.minimizeWorkout() }
+            selectedTab = 2
         }
     }
 

@@ -27,6 +27,12 @@ struct SocialFeedView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    // Your workouts that didn't post, with Retry. Shown even without
+                    // iCloud: signing in is often what fixes them.
+                    ForEach(socialService.postQueue.failedPosts) { pendingPost in
+                        PendingPostBanner(entry: pendingPost, showsWorkoutName: true)
+                    }
+
                     if !socialService.iCloudAvailable {
                         iCloudUnavailableView
                     } else {
@@ -97,6 +103,10 @@ struct SocialFeedView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { markFeedSeen() }
             }
+            // Posts and profiles from a tapped notification (ContentView switched tabs).
+            .onChange(of: NotificationRouter.shared.pending, initial: true) {
+                openNotificationRoute()
+            }
             .refreshable {
                 // Run in an unstructured Task: SwiftUI cancels the refreshable task when the
                 // view re-renders mid-refresh (e.g. friends/isLoading changing), which would
@@ -126,11 +136,15 @@ struct SocialFeedView: View {
             .navigationDestination(for: String.self) { userID in
                 FriendProfileView(userID: userID)
             }
+            // `.id`: a notification can replace the open post or profile with another
+            // one; without it the destination keeps the previous one's loaded state.
             .navigationDestination(item: $selectedProfileUserID) { userID in
                 FriendProfileView(userID: userID)
+                    .id(userID)
             }
             .navigationDestination(item: $selectedDetailItem) { item in
                 WorkoutInteractionDetailView(item: item)
+                    .id(item.id)
             }
             .sheet(item: $selectedConnection) { connection in
                 InteractionBreakdownSheet(connection: connection)
@@ -144,6 +158,55 @@ struct SocialFeedView: View {
             } message: {
                 Text("You need to share a workout to the feed before you can send sunlight to others.")
             }
+        }
+    }
+
+    // MARK: - Notification routes
+
+    private func openNotificationRoute() {
+        let router = NotificationRouter.shared
+        guard let route = router.pending else { return }
+        switch route {
+        case .profile(let userID):
+            router.pending = nil
+            selectedDetailItem = nil
+            selectedProfileUserID = userID
+        case .post(let recordName, let authorID):
+            router.pending = nil
+            Task { await openPost(recordName, fallbackUserID: authorID) }
+        case .interaction(let recordName, let senderID):
+            router.pending = nil
+            Task {
+                if let postName = await socialService.postRecordName(forInteraction: recordName) {
+                    await openPost(postName, fallbackUserID: senderID)
+                } else {
+                    openFallback(userID: senderID)
+                }
+            }
+        case .today, .feed, .activeWorkout:
+            return  // ContentView's
+        }
+    }
+
+    /// Opens a post, loading it if it isn't in the feed. If it can't be loaded (deleted,
+    /// offline), opens the author's profile instead, or says so.
+    private func openPost(_ recordName: String, fallbackUserID: String?) async {
+        if let item = await socialService.sharedWorkoutItem(recordName: recordName, myUserID: user?.appleUserID) {
+            selectedProfileUserID = nil
+            selectedDetailItem = item
+        } else {
+            openFallback(userID: fallbackUserID)
+        }
+    }
+
+    private func openFallback(userID: String?) {
+        if let userID, userID != user?.appleUserID {
+            selectedDetailItem = nil
+            selectedProfileUserID = userID
+        } else {
+            socialService.error = socialService.isOffline
+                ? "You're offline. Couldn't open that post."
+                : "Couldn't open that post. It may have been removed."
         }
     }
 
