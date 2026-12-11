@@ -84,6 +84,28 @@ struct WorkoutDetailView: View {
                 // Header Stats
                 headerSection
 
+                // How it felt (editable after the fact)
+                if workout.completedAt != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("How it felt", systemImage: "leaf")
+                            .font(.headline)
+                            .foregroundStyle(Color.groveText)
+                        FeelRatingPicker(
+                            rating: Binding(
+                                get: { workout.feelRating },
+                                set: {
+                                    workout.feelRating = $0
+                                    try? modelContext.save()
+                                }
+                            ),
+                            leafSize: 24
+                        )
+                        .padding(.vertical, 10)
+                        .background(Color.groveCardBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+
                 // Notes
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Notes", systemImage: "note.text")

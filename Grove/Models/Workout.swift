@@ -31,6 +31,10 @@ class Workout {
 
     var notes: String?
 
+    /// How the workout felt, 1 (rough) to 5 (crushed it). Nil when the user didn't rate it.
+    /// See `FeelRating` for labels.
+    var feelRating: Int?
+
     // Computed properties
     var duration: TimeInterval {
         guard let end = completedAt else { return Date().timeIntervalSince(startedAt) }

@@ -543,9 +543,21 @@ struct WorkoutSummaryView: View {
 
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Notes", systemImage: "note.text")
+            Label("How did it feel?", systemImage: "leaf")
                 .font(.headline)
                 .foregroundStyle(Color.groveText)
+
+            FeelRatingPicker(rating: Binding(
+                get: { workout.feelRating },
+                set: {
+                    workout.feelRating = $0
+                    // Autosave is delayed; persist right away so a quick app close keeps the rating.
+                    try? modelContext.save()
+                }
+            ))
+            .padding(.vertical, 12)
+            .background(Color.groveCardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
 
             TextEditor(text: Binding(
                 get: { workout.notes ?? "" },
@@ -560,7 +572,7 @@ struct WorkoutSummaryView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(alignment: .topLeading) {
                 if (workout.notes ?? "").isEmpty {
-                    Text("How did this workout feel?")
+                    Text("Anything to remember?")
                         .font(.subheadline)
                         .foregroundStyle(.tertiary)
                         .padding(.leading, 16)

@@ -823,6 +823,18 @@ struct RecentWorkoutRow: View {
 
             Spacer()
 
+            if let rating = workout.feelRating {
+                HStack(spacing: 3) {
+                    Image(systemName: "leaf.fill")
+                    Text("\(rating)")
+                        .fontWeight(.semibold)
+                }
+                .font(.caption)
+                .foregroundStyle(Color.groveSage)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Felt \(FeelRating.label(for: rating))")
+            }
+
             Image(systemName: "chevron.right")
                 .font(.caption)
                 .foregroundStyle(.tertiary)

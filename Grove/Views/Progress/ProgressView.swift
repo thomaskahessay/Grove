@@ -87,6 +87,10 @@ struct ProgressView: View {
                         prShowcase
                         exerciseProgressSection
                         consistencySection
+                        let feelStats = FeelStats(workouts: completedWorkouts)
+                        if feelStats.hasEnoughData {
+                            FeelTrendCard(stats: feelStats)
+                        }
                         if currentUser?.trackCreatine == true {
                             creatineConsistencyCard
                                 .onTapGesture { showingCreatineCalendar = true }
@@ -634,8 +638,9 @@ struct ProgressView: View {
                             AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
                                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                                     .foregroundStyle(Color.groveWarmSand.opacity(0.3))
+                                // Hierarchical .secondary renders invisible on y-axis labels here; use an explicit color.
                                 AxisValueLabel()
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.groveText.opacity(0.45))
                             }
                         }
                         .chartXAxis {
@@ -1407,8 +1412,9 @@ struct ExerciseProgressChart: View {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(Color.groveWarmSand.opacity(0.5))
+                // Hierarchical .secondary renders invisible on y-axis labels here; use an explicit color.
                 AxisValueLabel()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.groveText.opacity(0.45))
             }
         }
         .chartOverlay { proxy in
