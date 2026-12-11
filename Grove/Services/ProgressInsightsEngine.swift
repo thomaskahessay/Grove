@@ -65,9 +65,17 @@ struct ProgressInsightsEngine {
         } else if recentPRs.allSatisfy({ $0.achievedAt < thirtyDaysAgo }) && !recentPRs.isEmpty {
             // Per-exercise plateau detection (60+ days without PR)
             let sixtyDaysAgo = calendar.date(byAdding: .day, value: -60, to: today) ?? today
+            // Only lifts trained in the last 30 days: a dropped exercise isn't stalling
+            let recentlyTrainedIDs = Set(
+                completedWorkouts
+                    .filter { ($0.completedAt ?? .distantPast) >= thirtyDaysAgo }
+                    .flatMap { $0.exercises.filter { $0.sets.contains(where: \.isCompleted) } }
+                    .compactMap { $0.exercise?.id }
+            )
             var latestPRByExercise: [UUID: (name: String, date: Date)] = [:]
             for pr in recentPRs {
-                guard let exerciseID = pr.exercise?.id, let name = pr.exercise?.name else { continue }
+                guard let exerciseID = pr.exercise?.id, let name = pr.exercise?.name,
+                      recentlyTrainedIDs.contains(exerciseID) else { continue }
                 if let existing = latestPRByExercise[exerciseID] {
                     if pr.achievedAt > existing.date {
                         latestPRByExercise[exerciseID] = (name, pr.achievedAt)

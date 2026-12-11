@@ -433,6 +433,7 @@ struct ActiveWorkoutView: View {
 
 struct ExerciseFullScreenCard: View {
     @Environment(\.modelContext) private var modelContext
+    @Query private var users: [User]
     @Bindable var exerciseLog: ExerciseLog
     let onStartTimer: (UUID) -> Void
     var restTimerAfterSetID: UUID? = nil
@@ -593,6 +594,7 @@ struct ExerciseFullScreenCard: View {
                        !sortedSets.contains(where: { $0.isCompleted && !$0.isWarmup }) {
                         PlateauBannerView(
                             deloadWeight: deloadWeight,
+                            unitLabel: users.first?.preferredUnits == .metric ? "kg" : "lbs",
                             onAccept: { applyDeload(deloadWeight) },
                             onDismiss: {
                                 withAnimation { exerciseLog.deloadSuggestedWeight = nil }
@@ -1547,13 +1549,14 @@ struct UndoToastView: View {
 /// Suggests a lighter week when an exercise's best set hasn't improved in three sessions.
 struct PlateauBannerView: View {
     let deloadWeight: Double
+    let unitLabel: String
     let onAccept: () -> Void
     let onDismiss: () -> Void
 
     private var weightString: String {
         deloadWeight.truncatingRemainder(dividingBy: 1) == 0
             ? String(Int(deloadWeight))
-            : String(format: "%.1f", deloadWeight)
+            : deloadWeight.formatted(.number.precision(.fractionLength(0...2)))
     }
 
     var body: some View {
@@ -1570,7 +1573,7 @@ struct PlateauBannerView: View {
 
             HStack(spacing: 12) {
                 Button(action: onAccept) {
-                    Text("Use \(weightString) lbs")
+                    Text("Use \(weightString) \(unitLabel)")
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundStyle(.white)

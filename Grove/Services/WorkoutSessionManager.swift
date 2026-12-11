@@ -457,6 +457,7 @@ class WorkoutSessionManager {
         exerciseLog.deloadSuggestedWeight = stallDeloadWeight(for: exercise, context: context)
 
         let isBodyweight = exercise.isBodyweight
+        let isMetric = usesMetric(context: context)
         var workingSetPosition = 0
         for setNumber in 1...numberOfSets {
             let lastSetData = lastSets.indices.contains(setNumber - 1) ? lastSets[setNumber - 1] : nil
@@ -480,7 +481,7 @@ class WorkoutSessionManager {
                     let nudge = computeNudge(
                         forSetPosition: workingSetPosition,
                         history: workingHistory,
-                        isCompound: exercise.isCompound
+                        increment: weightIncrement(isCompound: exercise.isCompound, isMetric: isMetric)
                     )
                     setLog.suggestedWeight = nudge.weight
                     setLog.suggestedReps = nudge.reps
@@ -495,27 +496,49 @@ class WorkoutSessionManager {
 
     // MARK: - Plateau Detection
 
+    /// How far back the three sessions compared for a plateau may reach.
+    private static let plateauWindowDays = 42
+
     /// Returns a ~90% "lighter week" weight when an exercise's best working set hasn't
     /// improved across its last three sessions, or nil if it's still progressing.
     static func stallDeloadWeight(for exercise: Exercise, context: ModelContext) -> Double? {
         guard !exercise.isBodyweight else { return nil }
 
-        let bests = completedLogs(for: exercise, context: context)
+        // Only recent sessions count: coming back weaker after a break isn't a plateau
+        let windowStart = Calendar.current.date(byAdding: .day, value: -plateauWindowDays, to: .now) ?? .distantPast
+        let recentLogs = completedLogs(for: exercise, context: context)
             .prefix(3)
-            .map(bestWorkingSet(in:))
+            .filter { ($0.workout?.completedAt ?? .distantPast) >= windowStart }
+        let bests = recentLogs.map(bestWorkingSet(in:))
         guard bests.count == 3,
               let recent = bests[0], let middle = bests[1], let oldest = bests[2] else { return nil }
 
-        // Stalled: neither of the last two sessions beat the one before them
+        // Progress is a heavier top set or a better estimated 1RM. Weight alone matters
+        // because adding weight usually costs reps, which Epley scores as a regression.
         let baseline = estimatedOneRM(oldest)
-        guard estimatedOneRM(recent) <= baseline, estimatedOneRM(middle) <= baseline else { return nil }
+        let progressed = [recent, middle].contains {
+            $0.weight > oldest.weight || estimatedOneRM($0) > baseline
+        }
+        guard !progressed else { return nil }
 
-        // Already went lighter — don't keep suggesting deloads on top of a deload
-        guard recent.weight >= oldest.weight * 0.95 else { return nil }
+        // A lighter session in the window means they already deloaded (or had an off
+        // day); give them a full run back at working weight before flagging again
+        guard recent.weight >= oldest.weight * 0.95,
+              middle.weight >= oldest.weight * 0.95 else { return nil }
 
-        let increment = exercise.isCompound ? 5.0 : 2.5
+        let increment = weightIncrement(isCompound: exercise.isCompound, isMetric: usesMetric(context: context))
         let deload = (recent.weight * 0.9 / increment).rounded() * increment
         return deload > 0 && deload < recent.weight ? deload : nil
+    }
+
+    /// Smallest sensible jump for nudges and deload rounding, in the user's units.
+    private static func weightIncrement(isCompound: Bool, isMetric: Bool) -> Double {
+        if isMetric { return isCompound ? 2.5 : 1.25 }
+        return isCompound ? 5.0 : 2.5
+    }
+
+    private static func usesMetric(context: ModelContext) -> Bool {
+        (try? context.fetch(FetchDescriptor<User>()))?.first?.preferredUnits == .metric
     }
 
     /// Heaviest completed working set (ties broken by reps).
@@ -577,7 +600,7 @@ class WorkoutSessionManager {
     private static func computeNudge(
         forSetPosition index: Int,
         history: [[LoggedSet]],
-        isCompound: Bool
+        increment: Double
     ) -> (weight: Double?, reps: Int?) {
         guard history.count >= 2 else { return (nil, nil) }
 
@@ -605,7 +628,6 @@ class WorkoutSessionManager {
         } else if let w1 = weight1, let w2 = weight2, w1 > 0, w2 > 0, w1 == w2 {
             // Weighted exercise: nudge weight up if both sessions used the same weight
             if reps1 != nil && reps2 != nil {
-                let increment = isCompound ? 5.0 : 2.5
                 return (w1 + increment, nil)
             }
         }
