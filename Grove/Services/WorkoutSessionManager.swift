@@ -117,7 +117,15 @@ class WorkoutSessionManager {
         return max(0, Int(end.timeIntervalSince(date).rounded(.up)))
     }
 
+    /// UserDefaults key for the Settings switch; the timer is on unless the user turns it off.
+    static let restTimerEnabledKey = "restTimerEnabled"
+
+    static var isRestTimerEnabled: Bool {
+        UserDefaults.standard.object(forKey: restTimerEnabledKey) as? Bool ?? true
+    }
+
     func startRestTimer(afterSetID setID: UUID, seconds: Int, exerciseLogID: UUID) {
+        guard Self.isRestTimerEnabled else { return }
         restTimerSetID = setID
         restTimerTotalSeconds = seconds
         restTimerExerciseLogID = exerciseLogID

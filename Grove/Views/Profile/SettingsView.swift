@@ -7,7 +7,9 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(CloudKitSocialService.self) private var socialService
     @Environment(CoachMarkManager.self) private var coachMarkManager
+    @Environment(WorkoutSessionManager.self) private var sessionManager
     @AppStorage("appearanceMode") private var appearanceMode: String = AppearanceMode.system.rawValue
+    @AppStorage(WorkoutSessionManager.restTimerEnabledKey) private var restTimerEnabled = true
 
     @State private var photoItem: PhotosPickerItem? = nil
     @State private var cameraImage: UIImage? = nil
@@ -211,7 +213,7 @@ struct SettingsView: View {
     // MARK: - Preferences
 
     private var preferencesSection: some View {
-        Section("Preferences") {
+        Section {
             if let user = user {
                 Picker("Weight Units", selection: Binding(
                     get: { user.preferredUnits },
@@ -231,6 +233,16 @@ struct SettingsView: View {
                     set: { user.streakPaused = $0 }
                 ))
             }
+
+            Toggle("Rest Timer", isOn: $restTimerEnabled)
+                .onChange(of: restTimerEnabled) { _, enabled in
+                    // Stop a countdown that's already running mid-workout.
+                    if !enabled { sessionManager.cancelRestTimer() }
+                }
+        } header: {
+            Text("Preferences")
+        } footer: {
+            Text("When Rest Timer is off, completing a set won't start a countdown or send a rest-over alert.")
         }
     }
 
@@ -499,5 +511,6 @@ struct SettingsView: View {
         SettingsView()
     }
     .environment(CoachMarkManager())
+    .environment(WorkoutSessionManager())
     .modelContainer(.preview)
 }
