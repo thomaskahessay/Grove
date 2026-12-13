@@ -85,6 +85,12 @@ struct MuscleCoverage: View {
     let plan: () -> Void
     @State private var selected: TrainingRegion?
     @State private var openPlan = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Two columns break names like "Shoulders" mid-word at accessibility sizes, so use one full-width column there.
+    private var groupColumns: [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 135))]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -105,14 +111,14 @@ struct MuscleCoverage: View {
         }.dashboardPanel()
         VStack(alignment: .leading, spacing: 12) {
             Text("Muscle groups").font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 135))], spacing: 8) {
+            LazyVGrid(columns: groupColumns, spacing: 8) {
                 ForEach(snapshot.regions) { region in
                     Button {
                         selected = region
                     } label: {
                         HStack {
-                            Text(region.rawValue)
-                            Spacer()
+                            Text(region.rawValue).lineLimit(1).minimumScaleFactor(0.8)
+                            Spacer(minLength: 8)
                             Text((snapshot.muscles[region]?.sets ?? 0).setCount).bold()
                         }
                         .font(.subheadline)

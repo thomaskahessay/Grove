@@ -53,7 +53,8 @@ struct WeeklyPlanView: View {
         let workoutCount = plans.filter { !$0.isRestDay }.count
         let restCount = plans.filter { $0.isRestDay }.count
         let unplanned = 7 - plans.count
-        return "\(workoutCount) workouts, \(restCount) rest days, \(unplanned) unplanned"
+        func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+        return "\(count(workoutCount, "workout")), \(count(restCount, "rest day")), \(unplanned) unplanned"
     }
 
     var body: some View {

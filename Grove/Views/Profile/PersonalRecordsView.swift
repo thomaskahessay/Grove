@@ -116,7 +116,7 @@ private struct PRGalleryRow: View {
 
             VStack(alignment: .trailing, spacing: 2) {
                 if record.type == .maxReps {
-                    Text("\(record.reps) reps")
+                    Text("^[\(record.reps) rep](inflect: true)")
                         .font(.title3)
                         .fontWeight(.bold)
                         .foregroundStyle(Color.groveSky)
@@ -130,7 +130,7 @@ private struct PRGalleryRow: View {
                         .fontWeight(.bold)
                         .foregroundStyle(Color.groveSky)
 
-                    Text("\(record.reps) reps")
+                    Text("^[\(record.reps) rep](inflect: true)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
