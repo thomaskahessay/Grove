@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GroveNetworkView: View {
+    @State private var focus: String?
     let connections: [RootConnection]
     let friends: [CKFriendProfile]
     let userStreak: Int
@@ -37,7 +38,7 @@ struct GroveNetworkView: View {
                     if needsScroll {
                         ScrollView(.horizontal, showsIndicators: false) {
                             groveContent(layout: layout, viewportWidth: geo.size.width)
-                                .frame(width: layout.totalWidth, height: 170)
+                                .frame(width: layout.totalWidth, height: geo.size.height)
                         }
                         .defaultScrollAnchor(.center)
                     } else {
@@ -45,16 +46,35 @@ struct GroveNetworkView: View {
                     }
                 }
             }
-        .frame(height: 170)
-        .background {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.groveGroveWindowBackground)
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                if let focus {
+                    let friend = friends.first { $0.id == focus }
+                    let week = friend == nil ? userWeek : weekByUser[focus]
+                    Text(friend?.displayName ?? "You").font(.headline)
+                    if let week {
+                        Text("\(week.trained)" + (week.target.map { " of \($0)" } ?? "") + " training days this week")
+                            .font(.subheadline)
+                    }
+                    if let friend {
+                        HStack {
+                            Button("Profile") { onFriendTap(friend.id) }
+                            if let root = connections.first(where: { $0.friendID == friend.id }) {
+                                Button("Roots") { onConnectionTap(root) }
+                            }
+                        }
+                        .buttonStyle(.glass)
+                    }
+                } else {
+                    Text(friends.isEmpty ? "Tap your plant" : "Swipe to explore · Tap a plant")
+                        .font(.subheadline.weight(.medium))
+                }
+            }
+            .foregroundStyle(Color.groveInk)
+            .padding()
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+            .padding(.bottom, 18)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(Color.groveGroveWindowBorder, lineWidth: 1)
-        )
     }
 
     @ViewBuilder
@@ -98,7 +118,7 @@ struct GroveNetworkView: View {
                         week: weekByUser[friend.id],
                         isUser: false,
                         activity: GroveActivity.from(lastWorkout: lastWorkoutByUser[friend.id]),
-                        onTap: { onFriendTap(friend.id) }
+                        onTap: { focus = focus == friend.id ? nil : friend.id }
                     )
                     .position(slot.center)
                     .zIndex(slot.zIndex)
@@ -117,7 +137,7 @@ struct GroveNetworkView: View {
                 week: userWeek,
                 isUser: true,
                 activity: userTrainedToday ? .today : .recent,
-                onTap: {}
+                onTap: { focus = focus == "user" ? nil : "user" }
             )
             .position(layout.userSlot.center)
             .zIndex(10)
@@ -126,8 +146,8 @@ struct GroveNetworkView: View {
             if friends.isEmpty {
                 Text("Your grove grows as people join Grove")
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary.opacity(0.6))
-                    .position(x: viewportWidth / 2, y: layout.groundY + 30)
+                    .foregroundStyle(.white)
+                    .position(x: viewportWidth / 2, y: layout.groundY + 49)
             }
         }
     }
@@ -146,7 +166,7 @@ struct GroveNetworkView: View {
         )
     }
     .padding()
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }
 
 #Preview("Grove Network — 3 Friends") {
@@ -162,7 +182,7 @@ struct GroveNetworkView: View {
         )
     }
     .padding()
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }
 
 #Preview("Grove Network — 1 Friend") {
@@ -178,7 +198,7 @@ struct GroveNetworkView: View {
         )
     }
     .padding()
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }
 
 #Preview("Grove Network — No Friends") {
@@ -194,7 +214,7 @@ struct GroveNetworkView: View {
         )
     }
     .padding()
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }
 
 #Preview("Grove Network — Wilted") {
@@ -210,5 +230,5 @@ struct GroveNetworkView: View {
         )
     }
     .padding()
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }

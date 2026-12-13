@@ -27,7 +27,7 @@ struct NotificationOnboardingView: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [Color.groveSage.opacity(0.1), Color.clear],
+                            colors: [Color.groveAccent.opacity(0.1), Color.clear],
                             center: .center,
                             startRadius: 20,
                             endRadius: 90
@@ -40,7 +40,7 @@ struct NotificationOnboardingView: View {
                     .font(.system(size: 72))
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [Color.groveSage, Color.groveSage.opacity(0.7)],
+                            colors: [Color.groveAccent, Color.groveAccent.opacity(0.7)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -50,14 +50,14 @@ struct NotificationOnboardingView: View {
                 // Floating calendar icon
                 Image(systemName: "calendar")
                     .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.groveSage.opacity(0.5))
+                    .foregroundStyle(Color.groveAccent.opacity(0.5))
                     .offset(x: 52, y: -40)
                     .rotationEffect(.degrees(appeared ? 0 : -20))
 
                 // Floating dumbbell icon
                 Image(systemName: "dumbbell.fill")
                     .font(.system(size: 14))
-                    .foregroundStyle(Color.groveTerracotta.opacity(0.5))
+                    .foregroundStyle(Color.groveSky.opacity(0.5))
                     .offset(x: -48, y: -44)
                     .scaleEffect(appeared ? 1 : 0.5)
             }
@@ -72,14 +72,14 @@ struct NotificationOnboardingView: View {
                 Text("Stay on Track")
                     .font(.title2)
                     .fontWeight(.bold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .opacity(appeared ? 1 : 0)
                     .offset(y: appeared ? 0 : 12)
                     .animation(.easeOut(duration: 0.4).delay(0.1), value: appeared)
 
                 Text("Get gentle reminders for your planned workouts and weekly check-ins.")
                     .font(.body)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
                     .opacity(appeared ? 1 : 0)
@@ -92,7 +92,7 @@ struct NotificationOnboardingView: View {
 
             // Benefits list with staggered animation
             VStack(alignment: .leading, spacing: 18) {
-                benefitRow(icon: "bell.fill", color: .groveSage, text: "Daily reminders for planned workouts", delay: 0)
+                benefitRow(icon: "bell.fill", color: .groveAccent, text: "Daily reminders for planned workouts", delay: 0)
                 benefitRow(icon: "calendar.badge.clock", color: .orange, text: "Weekly nudges to plan ahead", delay: 0.06)
                 benefitRow(icon: "figure.run", color: .blue, text: "Alerts if you leave a workout unfinished", delay: 0.12)
             }
@@ -108,48 +108,48 @@ struct NotificationOnboardingView: View {
                         Text("When should we remind you?")
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
 
                         VStack(spacing: 12) {
                             HStack {
                                 Label("Morning", systemImage: "sun.rise.fill")
                                     .font(.subheadline)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                                 Spacer()
                                 DatePicker("", selection: $morningTime, displayedComponents: .hourAndMinute)
                                     .labelsHidden()
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(Color.groveCardBackground)
+                            .background(Color.grovePanel)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                                    .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
                             )
 
                             HStack {
                                 Label("Evening", systemImage: "moon.fill")
                                     .font(.subheadline)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                                 Spacer()
                                 DatePicker("", selection: $eveningTime, displayedComponents: .hourAndMinute)
                                     .labelsHidden()
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(Color.groveCardBackground)
+                            .background(Color.grovePanel)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                                    .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
                             )
                         }
                         .padding(.horizontal, 24)
 
                         Text("Workouts & creatine at morning time, social nudges in the evening.")
                             .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 32)
 
@@ -161,13 +161,13 @@ struct NotificationOnboardingView: View {
                                 .frame(height: 54)
                                 .background(
                                     LinearGradient(
-                                        colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                                        colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                                         startPoint: .leading,
                                         endPoint: .trailing
                                     )
                                 )
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
-                                .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+                                .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
                         }
                         .padding(.horizontal, 24)
                     }
@@ -175,10 +175,10 @@ struct NotificationOnboardingView: View {
                 } else if isGranted {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                         Text("Notifications Enabled!")
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                     .font(.title3)
                     .transition(.scale.combined(with: .opacity))
@@ -199,13 +199,13 @@ struct NotificationOnboardingView: View {
                         .frame(height: 54)
                         .background(
                             LinearGradient(
-                                colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                                colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+                        .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
                     }
                     .disabled(isRequesting)
                     .padding(.horizontal, 24)
@@ -217,7 +217,7 @@ struct NotificationOnboardingView: View {
                     } label: {
                         Text("Not Now")
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
                 }
             }
@@ -225,7 +225,7 @@ struct NotificationOnboardingView: View {
             .opacity(appeared ? 1 : 0)
             .animation(.easeOut(duration: 0.4).delay(0.4), value: appeared)
         }
-        .background(Color.groveBackground.ignoresSafeArea())
+        .background(OnboardingBackdrop())
         .onAppear {
             appeared = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -248,7 +248,7 @@ struct NotificationOnboardingView: View {
 
             Text(text)
                 .font(.subheadline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
         }
         .opacity(benefitsAppeared ? 1 : 0)
         .offset(x: benefitsAppeared ? 0 : 16)

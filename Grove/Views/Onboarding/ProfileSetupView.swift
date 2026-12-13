@@ -77,25 +77,25 @@ struct ProfileSetupView: View {
                                 Text(typedText)
                                     .font(.title2)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 16)
-                            .background(Color.groveCardBackground)
+                            .background(Color.grovePanel)
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16)
-                                    .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                                    .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
                             )
 
                             // Bubble tail
                             Triangle()
-                                .fill(Color.groveCardBackground)
+                                .fill(Color.grovePanel)
                                 .frame(width: 16, height: 10)
                                 .offset(x: -40)
                         }
-                        .shadow(color: Color.groveSage.opacity(0.08), radius: 12, y: 4)
+                        .shadow(color: Color.groveAccent.opacity(0.08), radius: 12, y: 4)
 
                         // Name input (appears after typing finishes)
                         if showNameBubble {
@@ -104,12 +104,12 @@ struct ProfileSetupView: View {
                                 .fontWeight(.medium)
                                 .textFieldStyle(.plain)
                                 .padding(16)
-                                .background(Color.groveCardBackground)
+                                .background(Color.grovePanel)
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 14)
                                         .stroke(
-                                            nameFieldFocused ? Color.groveSage.opacity(0.5) : Color.groveSage.opacity(0.15),
+                                            nameFieldFocused ? Color.groveAccent.opacity(0.5) : Color.groveAccent.opacity(0.15),
                                             lineWidth: nameFieldFocused ? 2 : 1
                                         )
                                         .animation(.easeInOut(duration: 0.2), value: nameFieldFocused)
@@ -129,7 +129,7 @@ struct ProfileSetupView: View {
                         Text("Add a photo")
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
 
                         Button {
                             showingImageSource = true
@@ -137,13 +137,13 @@ struct ProfileSetupView: View {
                             ZStack(alignment: .bottomTrailing) {
                                 ZStack {
                                     Circle()
-                                        .stroke(Color.groveSage.opacity(0.3), lineWidth: 2)
+                                        .stroke(Color.groveAccent.opacity(0.3), lineWidth: 2)
                                         .frame(width: 104, height: 104)
                                         .scaleEffect(photoRingPulse ? 1.08 : 1.0)
                                         .opacity(photoRingPulse ? 0 : 0.6)
 
                                     Circle()
-                                        .fill(Color.groveSage.opacity(0.1))
+                                        .fill(Color.groveAccent.opacity(0.1))
                                         .frame(width: 96, height: 96)
                                         .overlay {
                                             if let image = selectedImage {
@@ -160,18 +160,18 @@ struct ProfileSetupView: View {
                                                 VStack(spacing: 4) {
                                                     Image(systemName: "camera.fill")
                                                         .font(.title2)
-                                                        .foregroundStyle(Color.groveSage)
+                                                        .foregroundStyle(Color.groveAccent)
                                                     Text(initials == "?" ? "Tap" : initials)
                                                         .font(.caption)
                                                         .fontWeight(.medium)
-                                                        .foregroundStyle(Color.groveSage.opacity(0.7))
+                                                        .foregroundStyle(Color.groveAccent.opacity(0.7))
                                                 }
                                             }
                                         }
                                 }
 
                                 Circle()
-                                    .fill(Color.groveSage)
+                                    .fill(Color.groveFill)
                                     .frame(width: 28, height: 28)
                                     .overlay {
                                         Image(systemName: "plus")
@@ -179,7 +179,7 @@ struct ProfileSetupView: View {
                                             .fontWeight(.bold)
                                             .foregroundStyle(.white)
                                     }
-                                    .shadow(color: Color.groveSage.opacity(0.3), radius: 4, y: 2)
+                                    .shadow(color: Color.groveAccent.opacity(0.3), radius: 4, y: 2)
                                     .offset(x: 2, y: 2)
                             }
                         }
@@ -193,7 +193,7 @@ struct ProfileSetupView: View {
                         Text("I prefer to track in")
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
 
                         HStack(spacing: 12) {
                             unitButton(.imperial, label: "lbs", icon: "scalemass.fill")
@@ -214,17 +214,17 @@ struct ProfileSetupView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: trackCreatine ? "checkmark.circle.fill" : "circle")
                                     .font(.title3)
-                                    .foregroundStyle(trackCreatine ? Color.groveSage : Color.groveTextSecondary.opacity(0.5))
+                                    .foregroundStyle(trackCreatine ? Color.groveAccent : Color.groveNeutral.opacity(0.5))
                                     .contentTransition(.symbolEffect(.replace))
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("I take creatine daily")
                                         .font(.subheadline)
                                         .fontWeight(.medium)
-                                        .foregroundStyle(Color.groveText)
+                                        .foregroundStyle(Color.groveInk)
                                     Text("We'll add a daily check-in to your home screen")
                                         .font(.caption)
-                                        .foregroundStyle(Color.groveTextSecondary)
+                                        .foregroundStyle(Color.groveNeutral)
                                 }
 
                                 Spacer()
@@ -232,14 +232,14 @@ struct ProfileSetupView: View {
                             .padding(14)
                             .background(
                                 trackCreatine
-                                    ? Color.groveSage.opacity(0.08)
-                                    : Color.groveCardBackground
+                                    ? Color.groveAccent.opacity(0.08)
+                                    : Color.grovePanel
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12)
                                     .stroke(
-                                        trackCreatine ? Color.groveSage.opacity(0.3) : Color.groveSage.opacity(0.15),
+                                        trackCreatine ? Color.groveAccent.opacity(0.3) : Color.groveAccent.opacity(0.15),
                                         lineWidth: 1
                                     )
                             )
@@ -267,22 +267,22 @@ struct ProfileSetupView: View {
                         .frame(height: 54)
                         .background(
                             LinearGradient(
-                                colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                                colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+                        .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
                 .padding(.bottom, 8)
-                .background(Color.groveBackground)
+                .background(.ultraThinMaterial)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .background(Color.groveBackground)
+        .background(OnboardingBackdrop())
         .onAppear { startAnimationSequence() }
         .confirmationDialog("Add Photo", isPresented: $showingImageSource, titleVisibility: .visible) {
             Button("Choose from Library") { showingPhotoPicker = true }
@@ -319,26 +319,26 @@ struct ProfileSetupView: View {
                 Text(label)
                     .font(.headline)
             }
-            .foregroundStyle(selectedUnits == unit ? .white : Color.groveText)
+            .foregroundStyle(selectedUnits == unit ? .white : Color.groveInk)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
             .background(
                 selectedUnits == unit
                     ? AnyShapeStyle(LinearGradient(
-                        colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                        colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                         startPoint: .leading, endPoint: .trailing))
-                    : AnyShapeStyle(Color.groveCardBackground)
+                    : AnyShapeStyle(Color.grovePanel)
             )
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
                     .stroke(
-                        selectedUnits == unit ? Color.clear : Color.groveSage.opacity(0.15),
+                        selectedUnits == unit ? Color.clear : Color.groveAccent.opacity(0.15),
                         lineWidth: 1
                     )
             )
             .shadow(
-                color: selectedUnits == unit ? Color.groveSage.opacity(0.2) : .clear,
+                color: selectedUnits == unit ? Color.groveAccent.opacity(0.2) : .clear,
                 radius: 6, y: 3
             )
         }

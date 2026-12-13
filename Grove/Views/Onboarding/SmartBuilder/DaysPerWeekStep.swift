@@ -15,13 +15,13 @@ struct DaysPerWeekStep: View {
             VStack(spacing: 10) {
                 Text("How many days\ndo you train?")
                     .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
 
                 Text("We'll build a plan around your schedule")
                     .font(.subheadline)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
             .opacity(appeared ? 1 : 0)
             .offset(y: appeared ? 0 : 12)
@@ -40,23 +40,23 @@ struct DaysPerWeekStep: View {
                     } label: {
                         Text("\(count)")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(state.daysPerWeek == count ? .white : Color.groveText)
+                            .foregroundStyle(state.daysPerWeek == count ? .white : Color.groveInk)
                             .frame(width: 52, height: 52)
                             .background(
                                 state.daysPerWeek == count
-                                    ? AnyShapeStyle(Color.groveSage)
-                                    : AnyShapeStyle(Color.groveCardBackground)
+                                    ? AnyShapeStyle(Color.groveAccent)
+                                    : AnyShapeStyle(Color.grovePanel)
                             )
                             .clipShape(Circle())
                             .overlay(
                                 Circle()
                                     .stroke(
-                                        state.daysPerWeek == count ? Color.clear : Color.groveSage.opacity(0.2),
+                                        state.daysPerWeek == count ? Color.clear : Color.groveAccent.opacity(0.2),
                                         lineWidth: 1
                                     )
                             )
                             .shadow(
-                                color: state.daysPerWeek == count ? Color.groveSage.opacity(0.3) : .clear,
+                                color: state.daysPerWeek == count ? Color.groveAccent.opacity(0.3) : .clear,
                                 radius: 6, y: 3
                             )
                     }
@@ -69,7 +69,7 @@ struct DaysPerWeekStep: View {
             // "days per week" label
             Text("days per week")
                 .font(.subheadline)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .padding(.top, 12)
 
             Spacer()
@@ -85,7 +85,7 @@ struct DaysPerWeekStep: View {
 
             Text("Tap days to choose when you train")
                 .font(.caption)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .padding(.top, 14)
                 .opacity(appeared ? 1 : 0)
                 .animation(.easeOut(duration: 0.4).delay(0.25), value: appeared)

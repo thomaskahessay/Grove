@@ -44,9 +44,9 @@ enum PresetSplit: CaseIterable {
 
     var accentColor: Color {
         switch self {
-        case .threeDay: return .groveSage
+        case .threeDay: return .groveAccent
         case .fourDay: return Color(hex: "5B8FBF")
-        case .fiveDay: return .groveTerracotta
+        case .fiveDay: return .groveSky
         case .sixDay: return .groveMutedRust
         }
     }
@@ -80,12 +80,7 @@ struct WeeklyPlanSetupView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color.groveBackground, Color.groveWarmSand.opacity(0.15)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            OnboardingBackdrop()
 
             switch phase {
             case .selection:
@@ -111,10 +106,10 @@ struct WeeklyPlanSetupView: View {
                     Text("Plan Your Week")
                         .font(.largeTitle)
                         .fontWeight(.bold)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Text("Choose a training schedule to get started")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                         .multilineTextAlignment(.center)
                 }
                 .padding(.top, 56) // Extra top padding for progress bar
@@ -145,7 +140,7 @@ struct WeeklyPlanSetupView: View {
                     onContinue()
                 }
                 .font(.subheadline)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .padding(.bottom, 32)
                 .opacity(appeared ? 1 : 0)
                 .animation(.easeOut(duration: 0.4).delay(0.4), value: appeared)
@@ -167,11 +162,11 @@ struct WeeklyPlanSetupView: View {
                         Text("Here's Your Week")
                             .font(.largeTitle)
                             .fontWeight(.bold)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                         if let preset = selectedPreset {
                             Text(preset.title)
                                 .font(.subheadline)
-                                .foregroundStyle(Color.groveTextSecondary)
+                                .foregroundStyle(Color.groveNeutral)
                         }
                     }
                     .padding(.top, 56)
@@ -207,13 +202,13 @@ struct WeeklyPlanSetupView: View {
                     .frame(height: 54)
                     .background(
                         LinearGradient(
-                            colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                            colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+                    .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
                 }
                 .disabled(isApplying)
 
@@ -224,7 +219,7 @@ struct WeeklyPlanSetupView: View {
                 } label: {
                     Text("Choose Different")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
             }
             .padding(.horizontal, 24)
@@ -240,7 +235,7 @@ struct WeeklyPlanSetupView: View {
                     Text(entry.dayName)
                         .font(.subheadline)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .frame(width: 40, alignment: .leading)
 
                     Spacer()
@@ -253,22 +248,22 @@ struct WeeklyPlanSetupView: View {
                             Text(name)
                                 .font(.subheadline)
                                 .fontWeight(.medium)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                         }
                     } else {
                         HStack(spacing: 8) {
-                            Image(systemName: "moon.fill")
+                            Image(systemName: "moon")
                                 .font(.caption2)
-                                .foregroundStyle(Color.groveTextSecondary.opacity(0.6))
+                                .foregroundStyle(Color.groveNeutral.opacity(0.6))
                             Text("Rest")
                                 .font(.subheadline)
-                                .foregroundStyle(Color.groveTextSecondary)
+                                .foregroundStyle(Color.groveNeutral)
                         }
                     }
                 }
                 .padding(.vertical, 14)
                 .padding(.horizontal, 16)
-                .background(index % 2 == 0 ? Color.groveCardBackground.opacity(0.6) : Color.clear)
+                .background(index % 2 == 0 ? Color.grovePanel.opacity(0.6) : Color.clear)
                 .opacity(previewAppeared ? 1 : 0)
                 .offset(x: previewAppeared ? 0 : 20)
                 .animation(.easeOut(duration: 0.3).delay(0.1 + Double(index) * 0.05), value: previewAppeared)
@@ -277,7 +272,7 @@ struct WeeklyPlanSetupView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
         )
     }
 
@@ -421,29 +416,29 @@ private struct PresetCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(preset.title)
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     Text(preset.subtitle)
                         .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
 
                     Text(preset.detailLine)
                         .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary.opacity(0.7))
+                        .foregroundStyle(Color.groveNeutral.opacity(0.7))
                 }
 
                 Spacer()
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.groveTextSecondary.opacity(0.5))
+                    .foregroundStyle(Color.groveNeutral.opacity(0.5))
             }
             .padding(16)
-            .background(Color.groveCardBackground)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
-                    .stroke(Color.groveSage.opacity(0.1), lineWidth: 1)
+                    .stroke(Color.groveAccent.opacity(0.1), lineWidth: 1)
             )
         }
     }

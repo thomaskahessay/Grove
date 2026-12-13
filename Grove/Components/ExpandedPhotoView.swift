@@ -31,7 +31,7 @@ struct ExpandedPhotoView: View {
 
                     Text(name)
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                 }
                 .scaleEffect(shown ? 1 - min(abs(dragOffset) / 1200, 0.15) : 0.3)
                 .opacity(shown ? 1 : 0)

@@ -95,7 +95,7 @@ struct WorkoutDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Label("How it felt", systemImage: "leaf")
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                         FeelRatingPicker(
                             rating: Binding(
                                 get: { workout.feelRating },
@@ -107,7 +107,7 @@ struct WorkoutDetailView: View {
                             leafSize: 24
                         )
                         .padding(.vertical, 10)
-                        .background(Color.groveCardBackground)
+                        .background(Color.grovePanel)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
@@ -116,24 +116,24 @@ struct WorkoutDetailView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Notes", systemImage: "note.text")
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Button {
                         showingNoteEditor = true
                     } label: {
                         Group {
                             if let notes = workout.notes, !notes.isEmpty {
                                 Text(notes)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                             } else {
                                 Text("Add a note")
-                                    .foregroundStyle(Color.groveSage)
+                                    .foregroundStyle(Color.groveAccent)
                             }
                         }
                         .font(.subheadline)
                         .multilineTextAlignment(.leading)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.groveCardBackground)
+                        .background(Color.grovePanel)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
@@ -167,7 +167,7 @@ struct WorkoutDetailView: View {
             .padding(.horizontal)
             .padding(.top, 8)
         }
-        .background(Color.groveBackground)
+        .groveNavigationBackdrop()
         .navigationTitle(workout.name)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -325,12 +325,12 @@ struct WorkoutDetailView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity)
-                .background(Color(.secondarySystemGroupedBackground))
+                .background(Color.grovePanel)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             }
         }
         .padding(16)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
@@ -341,7 +341,7 @@ struct WorkoutDetailView: View {
             HStack {
                 Label("Personal Records", systemImage: "trophy.fill")
                     .font(.headline)
-                    .foregroundStyle(Color.groveTerracotta)
+                    .foregroundStyle(Color.groveSky)
 
                 Spacer()
 
@@ -370,7 +370,7 @@ struct WorkoutDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Exercises")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             VStack(spacing: 0) {
                 let prSetIDSet = Set(workoutPRs.compactMap(\.setLogID))
@@ -383,7 +383,7 @@ struct WorkoutDetailView: View {
                     }
                 }
             }
-            .background(Color.groveCardBackground)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
@@ -400,13 +400,13 @@ private struct StatBox: View {
         VStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.title3)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
                 .frame(height: 24)
 
             Text(value)
                 .font(.title3)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
@@ -416,7 +416,7 @@ private struct StatBox: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .padding(.vertical, 12)
-        .background(Color.groveWarmSand.opacity(0.3))
+        .background(Color.groveNeutral.opacity(0.3))
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
@@ -447,12 +447,12 @@ private struct PRCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: "star.fill")
                 .font(.caption)
-                .foregroundStyle(Color.groveTerracotta)
+                .foregroundStyle(Color.groveSky)
 
             Text(exerciseName)
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .lineLimit(1)
 
             Text(typeLabel)
@@ -462,11 +462,11 @@ private struct PRCard: View {
             Text(displayValue)
                 .font(.subheadline)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveTerracotta)
+                .foregroundStyle(Color.groveSky)
         }
         .padding(12)
         .frame(width: 140, alignment: .leading)
-        .background(Color.groveTerracotta.opacity(0.1))
+        .background(Color.groveSky.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
@@ -505,13 +505,13 @@ private struct ExerciseDetailRow: View {
     private var statusColor: Color {
         switch exerciseLog.status {
         case .completed:
-            return Color.groveSage
+            return Color.groveAccent
         case .skipped:
             return Color.groveMutedRust
         case .inProgress:
-            return Color.groveTerracotta
+            return Color.groveSky
         case .planned:
-            return Color.groveWarmSand
+            return Color.groveNeutral
         }
     }
 
@@ -525,7 +525,7 @@ private struct ExerciseDetailRow: View {
                 Text(exerciseName)
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Spacer()
 
@@ -557,16 +557,16 @@ private struct ExerciseDetailRow: View {
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "note.text")
                         .font(.caption)
-                        .foregroundStyle(Color.groveTerracotta)
+                        .foregroundStyle(Color.groveSky)
                     if let note = exerciseLog.notes, !note.isEmpty {
                         Text(note)
                             .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                             .multilineTextAlignment(.leading)
                     } else {
                         Text("Add a note")
                             .font(.caption)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -606,15 +606,15 @@ private struct NoteEditorSheet: View {
         NavigationStack {
             TextEditor(text: $text)
                 .font(.subheadline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .focused($isFocused)
                 .scrollContentBackground(.hidden)
                 .padding(12)
-                .background(Color.groveCardBackground)
+                .background(Color.grovePanel)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding()
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background(Color.groveBackground)
+                .groveNavigationBackdrop()
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -668,7 +668,7 @@ private struct SetDetailRow: View {
             Text("\(weightText) lbs")
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveText)
+                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveInk)
 
             Text("×")
                 .font(.caption)
@@ -677,12 +677,12 @@ private struct SetDetailRow: View {
             Text("\(repsText) reps")
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveText)
+                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveInk)
 
             if isPR {
                 Image(systemName: "star.fill")
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTerracotta)
+                    .foregroundStyle(Color.groveSky)
             }
 
             Spacer()
@@ -747,7 +747,7 @@ private struct WorkoutShareSheet: View {
                                 .padding(.vertical, 12)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Color.groveSage)
+                        .tint(Color.groveAccent)
 
                         Button {
                             UIImageWriteToSavedPhotosAlbum(currentImage, nil, nil, nil)
@@ -759,14 +759,14 @@ private struct WorkoutShareSheet: View {
                                 .padding(.vertical, 12)
                         }
                         .buttonStyle(.bordered)
-                        .tint(savedToPhotos ? Color.groveSage : Color.groveTerracotta)
+                        .tint(savedToPhotos ? Color.groveAccent : Color.groveSky)
                         .disabled(savedToPhotos)
                     }
                     .padding(.horizontal)
                 }
                 .padding(.vertical)
             }
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("Share Workout")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

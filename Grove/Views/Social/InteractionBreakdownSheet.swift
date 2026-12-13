@@ -12,7 +12,7 @@ struct InteractionBreakdownSheet: View {
                 // Friend avatar and name
                 VStack(spacing: 10) {
                     Circle()
-                        .fill(Color.groveSage.opacity(0.15))
+                        .fill(Color.groveAccent.opacity(0.15))
                         .frame(width: 64, height: 64)
                         .overlay {
                             if let data = connection.friendProfileImageData,
@@ -25,13 +25,13 @@ struct InteractionBreakdownSheet: View {
                                 Text(initials(for: connection.friendName))
                                     .font(.title3)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(Color.groveSage)
+                                    .foregroundStyle(Color.groveAccent)
                             }
                         }
 
                     Text(connection.friendName)
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                 }
 
                 // Connection level
@@ -39,11 +39,11 @@ struct InteractionBreakdownSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: connection.level.icon)
                             .font(.caption)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                         Text(connection.level.rawValue)
                             .font(.subheadline)
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                     }
 
                     // Progress bar to next level
@@ -52,9 +52,9 @@ struct InteractionBreakdownSheet: View {
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
                                     Capsule()
-                                        .fill(Color.groveWarmSand.opacity(0.3))
+                                        .fill(Color.groveNeutral.opacity(0.3))
                                     Capsule()
-                                        .fill(Color.groveSage)
+                                        .fill(Color.groveFill)
                                         .frame(width: geo.size.width * connection.progressToNextLevel)
                                 }
                             }
@@ -63,23 +63,23 @@ struct InteractionBreakdownSheet: View {
                             HStack {
                                 Text("\(connection.score) pts")
                                     .font(.caption2)
-                                    .foregroundStyle(Color.groveTextSecondary)
+                                    .foregroundStyle(Color.groveNeutral)
                                 Spacer()
                                 if let next = connection.level.nextLevel {
                                     Text("\(next.minScore) pts to \(next.rawValue)")
                                         .font(.caption2)
-                                        .foregroundStyle(Color.groveTextSecondary)
+                                        .foregroundStyle(Color.groveNeutral)
                                 }
                             }
                         }
                     } else {
                         Text("Maximum level reached!")
                             .font(.caption)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
                 .padding()
-                .background(Color.groveCardBackground)
+                .background(Color.grovePanel)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 // Breakdown
@@ -90,20 +90,20 @@ struct InteractionBreakdownSheet: View {
                     VStack(spacing: 12) {
                         breakdownRow(icon: "drop.fill", color: .blue, label: "Waters",
                                      sent: breakdown.watersSent, received: breakdown.watersReceived)
-                        breakdownRow(icon: "leaf.fill", color: .groveSage, label: "Seeds",
+                        breakdownRow(icon: "leaf.fill", color: .groveAccent, label: "Seeds",
                                      sent: breakdown.seedsSent, received: breakdown.seedsReceived)
                         breakdownRow(icon: "sun.max.fill", color: .orange, label: "Sunlight",
                                      sent: breakdown.sunlightsSent, received: breakdown.sunlightsReceived)
                     }
                     .padding()
-                    .background(Color.groveCardBackground)
+                    .background(Color.grovePanel)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
 
                 Spacer()
             }
             .padding()
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("Connection")
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -122,17 +122,17 @@ struct InteractionBreakdownSheet: View {
 
             Text(label)
                 .font(.subheadline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Spacer()
 
             VStack(alignment: .trailing, spacing: 1) {
                 Text("\(sent) sent")
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                 Text("\(received) received")
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
         }
     }

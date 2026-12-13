@@ -1,0 +1,7 @@
+{
+  "images": [
+    { "idiom": "universal", "filename": "Morning.svg" },
+    { "idiom": "universal", "filename": "Shade.svg", "appearances": [{ "appearance": "luminosity", "value": "dark" }] }
+  ],
+  "info": { "author": "xcode", "version": 1 }
+}

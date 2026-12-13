@@ -21,13 +21,13 @@ struct WorkoutLengthStep: View {
             VStack(spacing: 10) {
                 Text("How long are\nyour sessions?")
                     .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
 
                 Text("This helps us pick the right number of exercises")
                     .font(.subheadline)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
             .opacity(appeared ? 1 : 0)
             .offset(y: appeared ? 0 : 12)
@@ -48,28 +48,28 @@ struct WorkoutLengthStep: View {
                         VStack(spacing: 6) {
                             Text("\(option.minutes)")
                                 .font(.title2.weight(.bold))
-                                .foregroundStyle(isSelected ? .white : Color.groveText)
+                                .foregroundStyle(isSelected ? .white : Color.groveInk)
                             Text("min")
                                 .font(.caption2)
-                                .foregroundStyle(isSelected ? .white.opacity(0.8) : Color.groveTextSecondary)
+                                .foregroundStyle(isSelected ? .white.opacity(0.8) : Color.groveNeutral)
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 80)
                         .background(
                             isSelected
-                                ? AnyShapeStyle(Color.groveSage)
-                                : AnyShapeStyle(Color.groveCardBackground)
+                                ? AnyShapeStyle(Color.groveAccent)
+                                : AnyShapeStyle(Color.grovePanel)
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                         .overlay(
                             RoundedRectangle(cornerRadius: 14)
                                 .stroke(
-                                    isSelected ? Color.clear : Color.groveSage.opacity(0.15),
+                                    isSelected ? Color.clear : Color.groveAccent.opacity(0.15),
                                     lineWidth: 1
                                 )
                         )
                         .shadow(
-                            color: isSelected ? Color.groveSage.opacity(0.3) : .clear,
+                            color: isSelected ? Color.groveAccent.opacity(0.3) : .clear,
                             radius: 6, y: 3
                         )
                         .scaleEffect(isSelected ? 1.04 : 1.0)
@@ -91,25 +91,25 @@ struct WorkoutLengthStep: View {
                 HStack(spacing: 6) {
                     Image(systemName: "figure.strengthtraining.traditional")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                     Text("~\(exerciseCount) exercises per workout")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                 }
 
                 if let option = selectedOption {
                     Text(option.label)
                         .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
             }
             .padding(.vertical, 16)
             .padding(.horizontal, 24)
-            .background(Color.groveCardBackground)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                    .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
             )
             .opacity(appeared ? 1 : 0)
             .animation(.easeOut(duration: 0.4).delay(0.2), value: appeared)

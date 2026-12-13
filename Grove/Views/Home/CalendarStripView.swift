@@ -2,6 +2,10 @@ import SwiftUI
 import SwiftData
 
 struct CalendarStripView: View {
+    @Environment(\.landscapePalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @Query private var workoutPlans: [WorkoutPlan]
 
     @State private var weekOffset: Int = 0
@@ -118,7 +122,7 @@ struct CalendarStripView: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             // Navigator header
             HStack {
                 Button {
@@ -131,9 +135,12 @@ struct CalendarStripView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.headline)
-                        .foregroundStyle(Color.groveSage)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.groveInk)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(showMonthView ? "Previous month" : "Previous week")
 
                 Spacer()
 
@@ -147,11 +154,18 @@ struct CalendarStripView: View {
                         showMonthView.toggle()
                     }
                 } label: {
-                    Text(showMonthView ? monthLabel : weekLabel)
-                        .font(.headline)
-                        .foregroundStyle(Color.groveText)
-                        .contentTransition(.numericText())
+                    HStack(spacing: 5) {
+                        Text(showMonthView ? monthLabel : weekLabel)
+                            .contentTransition(.numericText())
+                        Image(systemName: showMonthView ? "chevron.up" : "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.groveInk)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .accessibilityHint(showMonthView ? "Show week" : "Show month")
 
                 Spacer()
 
@@ -165,9 +179,12 @@ struct CalendarStripView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.headline)
-                        .foregroundStyle(Color.groveSage)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.groveInk)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(showMonthView ? "Next month" : "Next week")
             }
 
             // Calendar content
@@ -196,14 +213,11 @@ struct CalendarStripView: View {
             } else {
                 HStack(spacing: 0) {
                     ForEach(weekDates, id: \.self) { date in
-                        let isCurrentWeek = weekOffset == 0
                         CalendarDayCell(
                             date: date,
-                            isSelected: isCurrentWeek && calendar.isDateInToday(date),
-                            isToday: isCurrentWeek && calendar.isDateInToday(date),
+                            isToday: calendar.isDateInToday(date),
                             plan: plan(for: date)
                         )
-                        .frame(maxWidth: .infinity)
                         .onTapGesture {
                             handleDayTap(date)
                         }
@@ -227,6 +241,15 @@ struct CalendarStripView: View {
                 )
             }
         }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 10)
+        .background {
+            if scheme == .light && !reduceTransparency && contrast == .standard {
+                RoundedRectangle(cornerRadius: 26).fill(palette.mist.opacity(0.58))
+            }
+        }
+        .glassEffect(!reduceTransparency && contrast == .standard ? .clear : .regular,
+                     in: RoundedRectangle(cornerRadius: 26))
         .sheet(item: $selectedDayForPlan) { identifiableDate in
             DayPlanSheet(
                 date: identifiableDate.date,
@@ -323,61 +346,47 @@ private struct MonthCalendarGridView: View {
     }
 }
 
-// MARK: - Month Day Cell
+/// Shared by the week, month and Progress so recovery days stay quiet in every view.
+struct RestDayIndicator: View {
+    let size: CGFloat
 
-private struct MonthDayCell: View {
-    let date: Date
-    let isToday: Bool
+    var body: some View {
+        Image(systemName: "moon")
+            .font(.system(size: size * 0.65, weight: .semibold))
+            .foregroundStyle(Color.groveSky)
+            .frame(width: size, height: size)
+            .background(Color.groveSky.opacity(0.09), in: Circle())
+            .accessibilityLabel("Rest day")
+    }
+}
+
+private struct CalendarStatus: View {
+    @Environment(\.landscapePalette) private var palette
     let plan: WorkoutPlan?
+    let size: CGFloat
 
-    private let calendar = Calendar.current
-
-    private var dayNumber: String {
-        "\(calendar.component(.day, from: date))"
-    }
-
-    private var isPast: Bool {
-        date < calendar.startOfDay(for: Date())
-    }
-
-    private var statusColor: Color {
-        guard let plan = plan else {
-            return .clear
+    var body: some View {
+        Group {
+            if let plan {
+                if plan.isRestDay {
+                    RestDayIndicator(size: size)
+                } else {
+                    let missed = plan.status == .incomplete
+                    let icon = categoryIconName(for: plan.template?.category) ?? "dumbbell.fill"
+                    let color = plan.status == .completed ? palette.action : Color.groveSky.opacity(0.6)
+                    Circle()
+                        .fill(missed ? Color.groveMutedRust : color)
+                        .overlay {
+                            Image(systemName: missed ? "exclamationmark" : icon)
+                                .font(.system(size: size * 0.56, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                }
+            } else {
+                Color.clear
+            }
         }
-
-        if plan.isRestDay {
-            return Color.groveWarmSand
-        }
-
-        switch plan.status {
-        case .completed:
-            return Color.groveSage
-        case .incomplete:
-            return Color.groveMutedRust
-        case .planned:
-            return Color.groveTerracotta.opacity(0.6)
-        case .rest:
-            return Color.groveWarmSand
-        }
-    }
-
-    private var statusIcon: String? {
-        guard let plan = plan else { return nil }
-
-        if plan.isRestDay {
-            return "moon.fill"
-        }
-
-        switch plan.status {
-        case .completed:
-            return categoryIconName(for: plan.template?.category) ?? "dumbbell.fill"
-        case .incomplete:
-            return "exclamationmark"
-        case .planned:
-            return categoryIconName(for: plan.template?.category) ?? "dumbbell.fill"
-        case .rest:
-            return "moon.fill"
-        }
+        .frame(width: size, height: size)
     }
 
     private func categoryIconName(for category: TemplateCategory?) -> String? {
@@ -396,32 +405,39 @@ private struct MonthDayCell: View {
         }
     }
 
+}
+
+private struct TodayRing: View {
+    @Environment(\.landscapePalette) private var palette
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
+        Circle()
+            .fill(palette.accent.opacity(0.12))
+            .overlay {
+                Circle().strokeBorder(palette.accent.opacity(contrast == .increased ? 1 : 0.70), lineWidth: 1.4)
+            }
+    }
+}
+
+// MARK: - Month Day Cell
+
+private struct MonthDayCell: View {
+    let date: Date
+    let isToday: Bool
+    let plan: WorkoutPlan?
+
+    var body: some View {
+        let isPast = date < Calendar.current.startOfDay(for: Date())
         VStack(spacing: 3) {
-            ZStack {
-                Circle()
-                    .fill(isToday ? Color.groveSage : Color.clear)
-                    .frame(width: 30, height: 30)
+            Text(date, format: .dateTime.day())
+                .font(.system(.caption, design: .rounded))
+                .fontWeight(isToday ? .bold : .medium)
+                .foregroundStyle(isPast ? .secondary : Color.groveInk)
+                .frame(width: 30, height: 30)
+                .background { if isToday { TodayRing() } }
 
-                Text(dayNumber)
-                    .font(.system(.caption, design: .rounded))
-                    .fontWeight(isToday ? .bold : .medium)
-                    .foregroundStyle(isToday ? .white : (isPast ? .secondary : Color.groveText))
-            }
-
-            // Status indicator
-            ZStack {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 14, height: 14)
-
-                if let icon = statusIcon {
-                    Image(systemName: icon)
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .opacity(plan != nil ? 1 : 0)
+            CalendarStatus(plan: plan, size: 14)
         }
         .frame(height: 48)
         .frame(maxWidth: .infinity)
@@ -432,120 +448,30 @@ private struct MonthDayCell: View {
 
 struct CalendarDayCell: View {
     let date: Date
-    let isSelected: Bool
     let isToday: Bool
     let plan: WorkoutPlan?
 
-    private let calendar = Calendar.current
-
-    private var dayNumber: String {
-        "\(calendar.component(.day, from: date))"
-    }
-
-    private var dayName: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEE"
-        return formatter.string(from: date).uppercased()
-    }
-
-    private var isPast: Bool {
-        date < calendar.startOfDay(for: Date())
-    }
-
-    private var statusColor: Color {
-        guard let plan = plan else {
-            return .clear
-        }
-
-        if plan.isRestDay {
-            return Color.groveWarmSand
-        }
-
-        switch plan.status {
-        case .completed:
-            return Color.groveSage
-        case .incomplete:
-            return Color.groveMutedRust
-        case .planned:
-            return Color.groveTerracotta.opacity(0.6)
-        case .rest:
-            return Color.groveWarmSand
-        }
-    }
-
-    private var statusIcon: String? {
-        guard let plan = plan else { return nil }
-
-        if plan.isRestDay {
-            return "moon.fill"
-        }
-
-        switch plan.status {
-        case .completed:
-            return categoryIconName(for: plan.template?.category) ?? "dumbbell.fill"
-        case .incomplete:
-            return "exclamationmark"
-        case .planned:
-            return categoryIconName(for: plan.template?.category) ?? "dumbbell.fill"
-        case .rest:
-            return "moon.fill"
-        }
-    }
-
-    private func categoryIconName(for category: TemplateCategory?) -> String? {
-        guard let category else { return nil }
-        switch category {
-        case .push: return "arrow.up.circle"
-        case .pull: return "arrow.down.circle"
-        case .legs: return "figure.run"
-        case .upper: return "figure.arms.open"
-        case .lower: return "figure.walk"
-        case .fullBody: return "figure.mixed.cardio"
-        case .chestTriceps: return "arrowtriangle.down.fill"
-        case .backBiceps: return "dumbbell.fill"
-        case .shoulders: return "figure.boxing"
-        case .custom: return "slider.horizontal.3"
-        }
-    }
-
     var body: some View {
-        VStack(spacing: 6) {
-            Text(dayName)
-                .font(.caption2)
-                .fontWeight(.medium)
-                .foregroundStyle(isToday ? Color.groveSage : .secondary)
+        VStack(spacing: 2) {
+            Text(date, format: .dateTime.weekday(.narrow))
+                .font(.caption.weight(.medium))
 
-            ZStack {
-                Circle()
-                    .fill(isSelected ? Color.groveSage : Color.clear)
-                    .frame(width: 40, height: 40)
+            Text(date, format: .dateTime.day())
+                .font(.body.weight(isToday ? .bold : .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(width: 32, height: 32)
+                .background { if isToday { TodayRing() } }
 
-                Text(dayNumber)
-                    .font(.system(.body, design: .rounded))
-                    .fontWeight(isToday ? .bold : .medium)
-                    .foregroundStyle(isSelected ? .white : (isPast ? .secondary : Color.groveText))
-            }
-
-            // Status indicator
-            ZStack {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 20, height: 20)
-
-                if let icon = statusIcon {
-                    Image(systemName: icon)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .opacity(plan != nil ? 1 : 0)
+            CalendarStatus(plan: plan, size: 16)
         }
-        .frame(width: 48)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isSelected ? Color.groveSage.opacity(0.1) : Color.clear)
-        )
+        .foregroundStyle(Color.groveInk)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month().day()))
+        .accessibilityValue(plan?.isRestDay == true ? "Rest day" : plan?.template?.name ?? "")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

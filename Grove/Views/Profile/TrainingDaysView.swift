@@ -21,7 +21,7 @@ struct TrainingDaysView: View {
 
     var body: some View {
         ZStack {
-            Color.groveBackground
+            GroveBackdrop()
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
@@ -34,13 +34,13 @@ struct TrainingDaysView: View {
                         VStack(spacing: 10) {
                             Text("Which days\ndo you train?")
                                 .font(.system(size: 30, weight: .bold))
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                                 .multilineTextAlignment(.center)
                                 .lineSpacing(4)
 
                             Text("Pick \(requiredCount) \(requiredCount == 1 ? "day" : "days") and your workouts will follow")
                                 .font(.subheadline)
-                                .foregroundStyle(Color.groveTextSecondary)
+                                .foregroundStyle(Color.groveNeutral)
                                 .multilineTextAlignment(.center)
                         }
                         .opacity(appeared ? 1 : 0)
@@ -59,7 +59,7 @@ struct TrainingDaysView: View {
 
                         Text(selectionHint)
                             .font(.caption)
-                            .foregroundStyle(isValid ? Color.groveTextSecondary : Color.groveTerracotta)
+                            .foregroundStyle(isValid ? Color.groveNeutral : Color.groveSky)
                             .padding(.top, 14)
                             .contentTransition(.opacity)
                             .animation(.easeInOut(duration: 0.2), value: selectedDays)
@@ -74,7 +74,7 @@ struct TrainingDaysView: View {
 
                         Text("Completed workouts aren't affected. To change how many days you train, use Edit Training Plan.")
                             .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                             .multilineTextAlignment(.center)
                             .padding(.top, 20)
                             .padding(.horizontal, 12)
@@ -120,27 +120,27 @@ struct TrainingDaysView: View {
                 HStack(spacing: 12) {
                     Text(dayNames[day])
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Spacer()
                     Text(index < workoutNames.count ? workoutNames[index] : "Workout")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
 
                 if index < selectedDays.count - 1 {
                     Divider()
-                        .overlay(Color.groveWarmSand.opacity(0.5))
+                        .overlay(Color.groveNeutral.opacity(0.5))
                         .padding(.horizontal, 18)
                 }
             }
         }
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
         )
     }
 
@@ -160,13 +160,13 @@ struct TrainingDaysView: View {
             .frame(height: 54)
             .background(
                 LinearGradient(
-                    colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                    colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
             )
             .clipShape(RoundedRectangle(cornerRadius: 16))
-            .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+            .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
         }
         .disabled(!canSave)
         .opacity(canSave ? 1.0 : 0.5)

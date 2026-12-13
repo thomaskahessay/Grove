@@ -16,13 +16,13 @@ struct CustomSplitConfigStep: View {
                 VStack(spacing: 10) {
                     Text("Design your split")
                         .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .multilineTextAlignment(.center)
                         .lineSpacing(4)
 
                     Text("Name each day and pick its muscle groups")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
                 .padding(.top, 24)
                 .opacity(appeared ? 1 : 0)
@@ -53,19 +53,19 @@ struct CustomSplitConfigStep: View {
             Text("DAY \(index + 1)")
                 .font(.caption)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .tracking(0.5)
 
             // Name text field
             TextField("e.g. Chest + Triceps", text: $state.customDayConfigs[index].name)
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .padding(12)
-                .background(Color.groveCardBackground.opacity(0.5))
+                .background(Color.grovePanel.opacity(0.5))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                        .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
                 )
 
             // Muscle group chips
@@ -76,11 +76,11 @@ struct CustomSplitConfigStep: View {
             }
         }
         .padding(16)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.groveSage.opacity(0.12), lineWidth: 1)
+                .stroke(Color.groveAccent.opacity(0.12), lineWidth: 1)
         )
     }
 
@@ -99,17 +99,17 @@ struct CustomSplitConfigStep: View {
         } label: {
             Text(group.rawValue)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(isSelected ? .white : Color.groveText)
+                .foregroundStyle(isSelected ? .white : Color.groveInk)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(isSelected ? Color.groveSage : Color.groveCardBackground.opacity(0.5))
+                .background(isSelected ? Color.groveFill : Color.grovePanel.opacity(0.5))
                 .clipShape(Capsule())
                 .overlay(
                     Capsule()
-                        .stroke(isSelected ? Color.clear : Color.groveSage.opacity(0.2), lineWidth: 1)
+                        .stroke(isSelected ? Color.clear : Color.groveAccent.opacity(0.2), lineWidth: 1)
                 )
                 .shadow(
-                    color: isSelected ? Color.groveSage.opacity(0.2) : .clear,
+                    color: isSelected ? Color.groveAccent.opacity(0.2) : .clear,
                     radius: 4, y: 2
                 )
         }

@@ -40,7 +40,7 @@ struct AchievementsGalleryView: View {
         } action: { _, isScrolled in
             onScroll?(isScrolled)
         }
-        .background(Color.groveBackground)
+        .background { GroveBackdrop() }
         .onAppear {
             loadProgress()
         }
@@ -76,7 +76,7 @@ struct AchievementsGalleryView: View {
             Text("\(unlocked) / \(total)")
                 .font(.largeTitle)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveTerracotta)
+                .foregroundStyle(Color.groveSky)
 
             Text("Achievements Earned")
                 .font(.subheadline)
@@ -89,7 +89,7 @@ struct AchievementsGalleryView: View {
         Text(title)
             .font(.subheadline)
             .fontWeight(.semibold)
-            .foregroundStyle(Color.groveText)
+            .foregroundStyle(Color.groveInk)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
     }
@@ -107,14 +107,14 @@ private struct AchievementGalleryCard: View {
                     .font(.title)
                     .foregroundStyle(item.isUnlocked ? .white : .secondary)
                     .frame(width: 48, height: 48)
-                    .background(item.isUnlocked ? Color.groveSage : Color.groveWarmSand.opacity(0.3))
+                    .background(item.isUnlocked ? Color.groveFill : Color.groveNeutral.opacity(0.3))
                     .clipShape(Circle())
 
                 if item.isUnlocked {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundStyle(Color.groveSage)
-                        .background(Circle().fill(Color.groveBackground).frame(width: 14, height: 14))
+                        .foregroundStyle(Color.groveAccent)
+                        .background(Circle().fill(Color.groveCanvas).frame(width: 14, height: 14))
                         .offset(x: 2, y: 2)
                 }
             }
@@ -123,7 +123,7 @@ private struct AchievementGalleryCard: View {
                 Text(item.type.rawValue)
                     .font(.body)
                     .fontWeight(.semibold)
-                    .foregroundStyle(item.isUnlocked ? Color.groveText : .secondary)
+                    .foregroundStyle(item.isUnlocked ? Color.groveInk : .secondary)
 
                 Text(item.type.description)
                     .font(.caption)
@@ -132,7 +132,7 @@ private struct AchievementGalleryCard: View {
                 if !item.isUnlocked {
                     HStack(spacing: 8) {
                         SwiftUI.ProgressView(value: item.progressFraction, total: 1.0)
-                            .tint(Color.groveSage)
+                            .tint(Color.groveAccent)
 
                         Text("\(item.currentValue)/\(item.targetValue)")
                             .font(.caption2.monospacedDigit())
@@ -141,7 +141,7 @@ private struct AchievementGalleryCard: View {
                 } else if let date = item.unlockedAt {
                     Text("Earned \(date.formatted(.dateTime.month().day().year()))")
                         .font(.caption2)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
 
@@ -150,11 +150,11 @@ private struct AchievementGalleryCard: View {
             if item.isUnlocked {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
         }
         .padding()
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
         .opacity(item.isUnlocked ? 1.0 : 0.8)
     }

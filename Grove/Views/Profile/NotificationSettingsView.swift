@@ -15,181 +15,186 @@ struct NotificationSettingsView: View {
 
     var body: some View {
         List {
-            // Permission status section
-            Section {
-                HStack {
-                    Text("Status")
-                    Spacer()
-                    switch notificationService.authorizationStatus {
-                    case .authorized:
-                        Text("Enabled")
-                            .foregroundStyle(Color.groveSage)
-                    case .denied:
-                        Button("Open Settings") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                UIApplication.shared.open(url)
+            Group {
+                // Permission status section
+                Section {
+                    HStack {
+                        Text("Status")
+                        Spacer()
+                        switch notificationService.authorizationStatus {
+                        case .authorized:
+                            Text("Enabled")
+                                .foregroundStyle(Color.groveAccent)
+                        case .denied:
+                            Button("Open Settings") {
+                                if let url = URL(string: UIApplication.openSettingsURLString) {
+                                    UIApplication.shared.open(url)
+                                }
                             }
-                        }
-                    case .notDetermined:
-                        Button("Enable") {
-                            Task {
-                                _ = await notificationService.requestAuthorization()
+                        case .notDetermined:
+                            Button("Enable") {
+                                Task {
+                                    _ = await notificationService.requestAuthorization()
+                                }
                             }
+                        default:
+                            Text("Not Available")
+                                .foregroundStyle(.secondary)
                         }
-                    default:
-                        Text("Not Available")
-                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Notification Permission")
+                } footer: {
+                    if notificationService.authorizationStatus == .denied {
+                        Text("Notifications are disabled. Open Settings to enable them.")
                     }
                 }
-            } header: {
-                Text("Notification Permission")
-            } footer: {
-                if notificationService.authorizationStatus == .denied {
-                    Text("Notifications are disabled. Open Settings to enable them.")
+
+                Section {
+                    if let user = user {
+                        DatePicker("Morning", selection: Binding(
+                            get: { morningDate(for: user) },
+                            set: { newDate in
+                                let cal = Calendar.current
+                                user.preferredReminderHour = cal.component(.hour, from: newDate)
+                                user.preferredReminderMinute = cal.component(.minute, from: newDate)
+                                user.preferredCreatineReminderHour = cal.component(.hour, from: newDate)
+                                user.preferredCreatineReminderMinute = cal.component(.minute, from: newDate)
+                            }
+                        ), displayedComponents: .hourAndMinute)
+
+                        DatePicker("Evening", selection: Binding(
+                            get: { eveningDate(for: user) },
+                            set: { newDate in
+                                let cal = Calendar.current
+                                user.preferredEveningReminderHour = cal.component(.hour, from: newDate)
+                                user.preferredEveningReminderMinute = cal.component(.minute, from: newDate)
+                            }
+                        ), displayedComponents: .hourAndMinute)
+                    }
+                } header: {
+                    Text("Reminder Times")
+                } footer: {
+                    Text("Morning: workout reminders\(user?.trackCreatine == true ? ", creatine" : ""), weekly planning follow-ups. Evening: social nudges, weekly planning.")
                 }
-            }
 
-            Section {
-                if let user = user {
-                    DatePicker("Morning", selection: Binding(
-                        get: { morningDate(for: user) },
-                        set: { newDate in
-                            let cal = Calendar.current
-                            user.preferredReminderHour = cal.component(.hour, from: newDate)
-                            user.preferredReminderMinute = cal.component(.minute, from: newDate)
-                            user.preferredCreatineReminderHour = cal.component(.hour, from: newDate)
-                            user.preferredCreatineReminderMinute = cal.component(.minute, from: newDate)
-                        }
-                    ), displayedComponents: .hourAndMinute)
-
-                    DatePicker("Evening", selection: Binding(
-                        get: { eveningDate(for: user) },
-                        set: { newDate in
-                            let cal = Calendar.current
-                            user.preferredEveningReminderHour = cal.component(.hour, from: newDate)
-                            user.preferredEveningReminderMinute = cal.component(.minute, from: newDate)
-                        }
-                    ), displayedComponents: .hourAndMinute)
-                }
-            } header: {
-                Text("Reminder Times")
-            } footer: {
-                Text("Morning: workout reminders\(user?.trackCreatine == true ? ", creatine" : ""), weekly planning follow-ups. Evening: social nudges, weekly planning.")
-            }
-
-            Section {
-                if let user = user {
-                    Toggle("Workout Reminders", isOn: Binding(
-                        get: { user.notifyWorkoutReminder },
-                        set: {
-                            user.notifyWorkoutReminder = $0
-                        }
-                    ))
-                    Toggle("Streak at Risk", isOn: Binding(
-                        get: { user.notifyStreakAtRisk },
-                        set: { user.notifyStreakAtRisk = $0 }
-                    ))
-                    Toggle("Personal Records", isOn: Binding(
-                        get: { user.notifyPersonalRecord },
-                        set: { user.notifyPersonalRecord = $0 }
-                    ))
-                    Toggle("Friend Activity", isOn: Binding(
-                        get: { user.notifyFriendActivity },
-                        set: {
-                            user.notifyFriendActivity = $0
-                            socialService.updatePushPreferences(from: user)
-                        }
-                    ))
-                    Toggle("Weekly Summary", isOn: Binding(
-                        get: { user.notifyWeeklySummary },
-                        set: {
-                            user.notifyWeeklySummary = $0
-                        }
-                    ))
-
-                    if user.trackCreatine {
-                        Toggle("Creatine Reminder", isOn: Binding(
-                            get: { user.notifyCreatineReminder },
+                Section {
+                    if let user = user {
+                        Toggle("Workout Reminders", isOn: Binding(
+                            get: { user.notifyWorkoutReminder },
                             set: {
-                                user.notifyCreatineReminder = $0
+                                user.notifyWorkoutReminder = $0
                             }
                         ))
-                    }
-                }
-            } header: {
-                Text("Notification Types")
-            }
-
-            Section {
-                if let user = user {
-                    Toggle("Watering Reminders", isOn: Binding(
-                        get: { user.notifyWateringReminder },
-                        set: { user.notifyWateringReminder = $0 }
-                    ))
-                    Toggle("Seed Received", isOn: Binding(
-                        get: { user.notifySeedReceived },
-                        set: {
-                            user.notifySeedReceived = $0
-                            socialService.updatePushPreferences(from: user)
-                        }
-                    ))
-                    Toggle("Connection Milestones", isOn: Binding(
-                        get: { user.notifyConnectionMilestone },
-                        set: { user.notifyConnectionMilestone = $0 }
-                    ))
-                }
-            } header: {
-                Text("Social")
-            } footer: {
-                Text("Watering Reminders send one evening nudge if friends posted today and you haven't watered yet. Instant alerts when a friend finishes come from Friend Activity. Seed Received alerts you when someone plants a seed on your post. Connection Milestones celebrate when your roots grow deeper.")
-            }
-
-            friendAlertStatusSection
-
-            Section {
-                if let user = user {
-                    Toggle("Enable Quiet Hours", isOn: Binding(
-                        get: { user.quietHoursStart != nil },
-                        set: { enabled in
-                            if enabled {
-                                var start = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-                                start.hour = 22
-                                start.minute = 0
-                                user.quietHoursStart = Calendar.current.date(from: start)
-
-                                var end = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-                                end.hour = 7
-                                end.minute = 0
-                                user.quietHoursEnd = Calendar.current.date(from: end)
-                            } else {
-                                user.quietHoursStart = nil
-                                user.quietHoursEnd = nil
-                            }
-                        }
-                    ))
-
-                    if user.quietHoursStart != nil {
-                        DatePicker("From", selection: Binding(
-                            get: { user.quietHoursStart ?? Date() },
+                        Toggle("Streak at Risk", isOn: Binding(
+                            get: { user.notifyStreakAtRisk },
+                            set: { user.notifyStreakAtRisk = $0 }
+                        ))
+                        Toggle("Personal Records", isOn: Binding(
+                            get: { user.notifyPersonalRecord },
+                            set: { user.notifyPersonalRecord = $0 }
+                        ))
+                        Toggle("Friend Activity", isOn: Binding(
+                            get: { user.notifyFriendActivity },
                             set: {
-                                user.quietHoursStart = $0
+                                user.notifyFriendActivity = $0
+                                socialService.updatePushPreferences(from: user)
                             }
-                        ), displayedComponents: .hourAndMinute)
-
-                        DatePicker("To", selection: Binding(
-                            get: { user.quietHoursEnd ?? Date() },
+                        ))
+                        Toggle("Weekly Summary", isOn: Binding(
+                            get: { user.notifyWeeklySummary },
                             set: {
-                                user.quietHoursEnd = $0
+                                user.notifyWeeklySummary = $0
                             }
-                        ), displayedComponents: .hourAndMinute)
+                        ))
+
+                        if user.trackCreatine {
+                            Toggle("Creatine Reminder", isOn: Binding(
+                                get: { user.notifyCreatineReminder },
+                                set: {
+                                    user.notifyCreatineReminder = $0
+                                }
+                            ))
+                        }
                     }
+                } header: {
+                    Text("Notification Types")
                 }
-            } header: {
-                Text("Quiet Hours")
-            } footer: {
-                Text("Friend Activity and Seed Received are delivered instantly by iCloud, so quiet hours don't apply to them. Use a Focus mode to silence them.")
+
+                Section {
+                    if let user = user {
+                        Toggle("Watering Reminders", isOn: Binding(
+                            get: { user.notifyWateringReminder },
+                            set: { user.notifyWateringReminder = $0 }
+                        ))
+                        Toggle("Seed Received", isOn: Binding(
+                            get: { user.notifySeedReceived },
+                            set: {
+                                user.notifySeedReceived = $0
+                                socialService.updatePushPreferences(from: user)
+                            }
+                        ))
+                        Toggle("Connection Milestones", isOn: Binding(
+                            get: { user.notifyConnectionMilestone },
+                            set: { user.notifyConnectionMilestone = $0 }
+                        ))
+                    }
+                } header: {
+                    Text("Social")
+                } footer: {
+                    Text("Watering Reminders send one evening nudge if friends posted today and you haven't watered yet. Instant alerts when a friend finishes come from Friend Activity. Seed Received alerts you when someone plants a seed on your post. Connection Milestones celebrate when your roots grow deeper.")
+                }
+
+                friendAlertStatusSection
+
+                Section {
+                    if let user = user {
+                        Toggle("Enable Quiet Hours", isOn: Binding(
+                            get: { user.quietHoursStart != nil },
+                            set: { enabled in
+                                if enabled {
+                                    var start = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+                                    start.hour = 22
+                                    start.minute = 0
+                                    user.quietHoursStart = Calendar.current.date(from: start)
+
+                                    var end = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+                                    end.hour = 7
+                                    end.minute = 0
+                                    user.quietHoursEnd = Calendar.current.date(from: end)
+                                } else {
+                                    user.quietHoursStart = nil
+                                    user.quietHoursEnd = nil
+                                }
+                            }
+                        ))
+
+                        if user.quietHoursStart != nil {
+                            DatePicker("From", selection: Binding(
+                                get: { user.quietHoursStart ?? Date() },
+                                set: {
+                                    user.quietHoursStart = $0
+                                }
+                            ), displayedComponents: .hourAndMinute)
+
+                            DatePicker("To", selection: Binding(
+                                get: { user.quietHoursEnd ?? Date() },
+                                set: {
+                                    user.quietHoursEnd = $0
+                                }
+                            ), displayedComponents: .hourAndMinute)
+                        }
+                    }
+                } header: {
+                    Text("Quiet Hours")
+                } footer: {
+                    Text("Friend Activity and Seed Received are delivered instantly by iCloud, so quiet hours don't apply to them. Use a Focus mode to silence them.")
+                }
             }
+            .listRowBackground(Color.grovePanel)
         }
+        .scrollContentBackground(.hidden)
+        .groveNavigationBackdrop()
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -208,11 +213,11 @@ struct NotificationSettingsView: View {
                 LabeledContent("Build", value: diagnostics.isDevelopmentBuild ? "Xcode (Development)" : "TestFlight / App Store")
                 LabeledContent("iCloud") {
                     Text(diagnostics.iCloudStatus)
-                        .foregroundStyle(diagnostics.iCloudReady ? Color.groveSage : Color.groveMutedRust)
+                        .foregroundStyle(diagnostics.iCloudReady ? Color.groveAccent : Color.groveMutedRust)
                 }
                 LabeledContent("Push registration") {
                     Text(diagnostics.isRegisteredForPush ? "Registered" : "Not registered")
-                        .foregroundStyle(diagnostics.isRegisteredForPush ? Color.groveSage : Color.groveMutedRust)
+                        .foregroundStyle(diagnostics.isRegisteredForPush ? Color.groveAccent : Color.groveMutedRust)
                 }
                 subscriptionRows(diagnostics.subscriptions)
                 if let error = diagnostics.lastSyncError {
@@ -297,7 +302,7 @@ struct NotificationSettingsView: View {
         case .checked(let active, let expected, let missingNames, let selfTestActive):
             LabeledContent("Workout alerts") {
                 Text(expected == 0 ? "No friends yet" : "\(active) of \(expected) friends")
-                    .foregroundStyle(active == expected ? Color.groveSage : Color.groveMutedRust)
+                    .foregroundStyle(active == expected ? Color.groveAccent : Color.groveMutedRust)
             }
             if !missingNames.isEmpty {
                 Text("Missing: \(missingNames.joined(separator: ", "))")
@@ -306,7 +311,7 @@ struct NotificationSettingsView: View {
             }
             LabeledContent("Test alerts") {
                 Text(selfTestActive ? "Ready" : "Not set up")
-                    .foregroundStyle(selfTestActive ? Color.groveSage : Color.groveMutedRust)
+                    .foregroundStyle(selfTestActive ? Color.groveAccent : Color.groveMutedRust)
             }
         }
     }

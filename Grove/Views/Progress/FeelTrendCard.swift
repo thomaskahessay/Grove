@@ -79,7 +79,7 @@ struct FeelTrendCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("How You've Been Feeling")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             VStack(alignment: .leading, spacing: 16) {
                 headline
@@ -97,8 +97,7 @@ struct FeelTrendCard: View {
             }
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
         }
     }
 
@@ -116,11 +115,11 @@ struct FeelTrendCard: View {
                         Text(average, format: .number.precision(.fractionLength(1)))
                             .font(.title)
                             .fontWeight(.bold)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                         Text(FeelRating.label(for: Int(average.rounded())))
                             .font(.subheadline)
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
 
@@ -147,11 +146,11 @@ struct FeelTrendCard: View {
                 let fill = min(max(average - Double(value - 1), 0), 1)
                 Image(systemName: "leaf.fill")
                     .font(.footnote)
-                    .foregroundStyle(Color.groveSage.opacity(0.25))
+                    .foregroundStyle(Color.groveAccent.opacity(0.25))
                     .overlay(alignment: .leading) {
                         Image(systemName: "leaf.fill")
                             .font(.footnote)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                             .mask(alignment: .leading) {
                                 GeometryReader { geo in
                                     Rectangle().frame(width: geo.size.width * (fill * 2).rounded() / 2)
@@ -168,7 +167,7 @@ struct FeelTrendCard: View {
         let up = change > 0
         let icon = steady ? "equal" : (up ? "arrow.up.right" : "arrow.down.right")
         let text = steady ? "Steady" : String(format: "%@%.1f vs prior 30d", up ? "+" : "−", abs(change))
-        let color: Color = steady ? .secondary : (up ? .groveSage : .groveMutedRust)
+        let color: Color = steady ? .secondary : (up ? .groveAccent : .groveMutedRust)
         return Label(text, systemImage: icon)
             .font(.caption)
             .fontWeight(.medium)
@@ -186,12 +185,12 @@ struct FeelTrendCard: View {
             Chart {
                 ForEach([1, 3, 5], id: \.self) { level in
                     RuleMark(y: .value("Level", level))
-                        .foregroundStyle(Color.groveWarmSand.opacity(0.35))
+                        .foregroundStyle(Color.groveNeutral.opacity(0.35))
                         .lineStyle(StrokeStyle(lineWidth: 0.5))
                         .annotation(position: .top, alignment: .leading, spacing: 1) {
                             Text(FeelRating.label(for: level))
                                 .font(.system(size: 9))
-                                .foregroundStyle(Color.groveText.opacity(0.45))
+                                .foregroundStyle(Color.groveInk.opacity(0.45))
                         }
                 }
 
@@ -204,7 +203,7 @@ struct FeelTrendCard: View {
                         )
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [Color.groveSage.opacity(0.25), Color.groveSage.opacity(0.02)],
+                                colors: [Color.groveAccent.opacity(0.25), Color.groveAccent.opacity(0.02)],
                                 startPoint: .top, endPoint: .bottom
                             )
                         )
@@ -214,7 +213,7 @@ struct FeelTrendCard: View {
                             x: .value("Week", week.label),
                             y: .value("Feel", average)
                         )
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .interpolationMethod(.monotone)
 
@@ -222,7 +221,7 @@ struct FeelTrendCard: View {
                             x: .value("Week", week.label),
                             y: .value("Feel", average)
                         )
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                         .symbolSize(30)
                         .accessibilityLabel(week.label)
                         .accessibilityValue(String(format: "%.1f, %d rated", average, week.ratedCount))
@@ -237,7 +236,7 @@ struct FeelTrendCard: View {
             .chartXAxis {
                 AxisMarks { _ in
                     AxisValueLabel()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
             }
             .frame(height: 120)

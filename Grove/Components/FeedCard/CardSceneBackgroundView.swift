@@ -1,163 +1,100 @@
 import SwiftUI
 
-/// Animated card background that renders an evolving plant scene based on social interactions.
-/// Uses TimelineView at 20fps for ambient sway animation with drawingGroup() for performance.
 struct CardSceneBackgroundView: View {
     let interactions: InteractionSummary?
-    let hasPRs: Bool
-    var soilPosition: CGFloat = 0.85
-    /// Draw soil and a planted seed when nobody has interacted yet, instead of an empty
-    /// card (used by the profile's shared-workout tiles, which have no text over them).
-    var showsSeedWhenEmpty: Bool = false
-
+    @Binding var reaction: InteractionType?
     @Environment(\.groveAudienceSize) private var audienceSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var growth: CardGrowthState {
-        CardGrowthState(from: interactions, audience: audienceSize)
-    }
+    static let openSpace: CGFloat = 138
+    var compact = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var opaque
 
     var body: some View {
-        ZStack {
-            // Base card background
-            if hasPRs {
-                Color.groveTerracotta.opacity(0.06)
-            } else {
-                Color.groveCardBackground
-            }
-
-            if !growth.hasGrowth && showsSeedWhenEmpty {
-                // Static: nothing to animate yet.
-                Canvas { context, canvasSize in
-                    CardSceneRenderer.drawPlantedSeed(
-                        context: &context,
-                        size: canvasSize,
-                        soilPosition: soilPosition
-                    )
-                }
-                .opacity(0.85)
-            }
-
-            // Living scene (only render if there's something to show)
-            if growth.hasGrowth {
-                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: false)) { timeline in
-                    let elapsed = timeline.date.timeIntervalSinceReferenceDate
-                    let swayOffset = CGFloat(sin(elapsed * 1.2) * 0.3) * 8
-
-                    Canvas { context, canvasSize in
-                        CardSceneRenderer.draw(
-                            context: &context,
-                            size: canvasSize,
-                            growth: growth,
-                            swayOffset: swayOffset,
-                            soilPosition: soilPosition
-                        )
+        let dark = scheme == .dark
+        let height: CGFloat = compact ? 136 : Self.openSpace + 100
+        let growth = CardGrowthState(from: interactions, audience: audienceSize)
+        GeometryReader { proxy in
+            let total = max(proxy.size.height, height)
+            let start = height * 0.72 / total
+            let end = height * 0.96 / total
+            ZStack(alignment: .top) {
+                Image("MeadowGrass")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: proxy.size.width, height: total)
+                    .clipped()
+                    .saturation(0.75)
+                CardSceneRenderer(growth: growth)
+                    .frame(height: height)
+                    .overlay { feedback(stage: growth.meadowStage) }
+                    .mask {
+                        // Let grass meet grass below the roots, keeping the sky intact.
+                        LinearGradient(stops: [
+                            .init(color: .black, location: 0.82),
+                            .init(color: .clear, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
                     }
-                    .opacity(showsSeedWhenEmpty ? 0.9 : 0.35)
-                }
-                .drawingGroup()
-
-                // Gradient scrim for text readability (tiles have no text over the scene):
-                // Stronger at top (where text lives), weaker at bottom (where plant grows)
-                if !showsSeedWhenEmpty {
-                LinearGradient(
-                    colors: [
-                        Color.groveCardBackground.opacity(hasPRs ? 0.65 : 0.7),
-                        Color.groveCardBackground.opacity(hasPRs ? 0.15 : 0.2)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                }
-            }
-
-            // Sunlight rays rendered at full opacity (not dimmed by scene opacity)
-            if growth.bloomProgress > 0 {
-                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: false)) { timeline in
-                    let elapsed = timeline.date.timeIntervalSinceReferenceDate
-                    let swayOffset = CGFloat(sin(elapsed * 1.2) * 0.3) * 8
-
-                    Canvas { context, canvasSize in
-                        CardSceneRenderer.drawSunlightRays(
-                            context: &context,
-                            size: canvasSize,
-                            bloomProgress: growth.bloomProgress,
-                            swayOffset: swayOffset
-                        )
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .opacity(opaque ? 0 : 0.28)
+                    .mask {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: start),
+                            .init(color: .black, location: end)
+                        ], startPoint: .top, endPoint: .bottom)
                     }
-                }
-                .drawingGroup()
-                .allowsHitTesting(false)
+                let tint = dark ? Color.groveCanvas : LandscapePalette.pasture.mist
+                LinearGradient(stops: [
+                    .init(color: tint.opacity(compact ? 0 : (dark ? 0.76 : 0.62)), location: 0),
+                    .init(color: .clear, location: height * 0.38 / total),
+                    .init(color: .clear, location: start),
+                    .init(color: tint.opacity(opaque ? 1 : (dark ? 0.65 : 0.73)), location: end),
+                    .init(color: tint.opacity(opaque ? 1 : (dark ? 0.70 : 0.78)), location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private func feedback(stage: PlantStage) -> some View {
+        if !reduceMotion {
+            switch reaction {
+            case .water: WaterTapAnimation(stage: stage) { reaction = nil }
+            case .seed: SeedTapAnimation { reaction = nil }
+            case .sunlight: SunlightTapAnimation { reaction = nil }
+            case nil: EmptyView()
             }
         }
     }
 }
 
-// MARK: - Bare soil only (no interactions)
-
-#Preview("No Interactions") {
-    VStack(spacing: 16) {
-        CardSceneBackgroundView(
-            interactions: .empty(for: "test"),
-            hasPRs: false
-        )
-        .frame(height: 250)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-    .padding()
-    .background(Color.groveBackground)
-}
-
-#Preview("Watered") {
-    VStack(spacing: 16) {
-        CardSceneBackgroundView(
-            interactions: InteractionSummary(
-                workoutRecordName: "test",
-                waterCount: 4, sunlightCount: 0, seeds: [],
-                iWatered: true, iSunlit: false,
-                waterers: [], sunlighters: [],
-                latestWaterDate: Date(), latestSunlightDate: nil
-            ),
-            hasPRs: false
-        )
-        .frame(height: 250)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-    .padding()
-    .background(Color.groveBackground)
-}
-
-#Preview("Full Bloom") {
-    VStack(spacing: 16) {
-        CardSceneBackgroundView(
-            interactions: InteractionSummary(
-                workoutRecordName: "test",
-                waterCount: 6, sunlightCount: 2,
-                seeds: [
-                    SeedMessage(id: "1", senderID: "s1", senderName: "A", senderProfileImageData: nil, message: "Nice!", isCustom: false, createdAt: Date()),
-                    SeedMessage(id: "2", senderID: "s2", senderName: "B", senderProfileImageData: nil, message: "Great!", isCustom: false, createdAt: Date()),
-                    SeedMessage(id: "3", senderID: "s3", senderName: "C", senderProfileImageData: nil, message: "Strong!", isCustom: false, createdAt: Date()),
-                    SeedMessage(id: "4", senderID: "s4", senderName: "D", senderProfileImageData: nil, message: "Keep it up!", isCustom: false, createdAt: Date()),
-                    SeedMessage(id: "5", senderID: "s5", senderName: "E", senderProfileImageData: nil, message: "Beast!", isCustom: false, createdAt: Date()),
-                    SeedMessage(id: "6", senderID: "s6", senderName: "F", senderProfileImageData: nil, message: "Fire!", isCustom: false, createdAt: Date()),
-                    SeedMessage(id: "7", senderID: "s7", senderName: "G", senderProfileImageData: nil, message: "Go!", isCustom: false, createdAt: Date()),
-                ],
-                iWatered: true, iSunlit: true,
-                waterers: [], sunlighters: [],
-                latestWaterDate: Date(), latestSunlightDate: Date()
-            ),
-            hasPRs: true
-        )
-        .frame(height: 250)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-    .padding()
-    .background(Color.groveBackground)
-}
-
-// MARK: - Grove size
-
 extension EnvironmentValues {
-    /// How many other people are in the grove: the most people who could react to a
-    /// post. Card growth scales to it. Set from the friends list in ContentView.
+    /// Number of other people who could react to a post, set in ContentView.
     @Entry var groveAudienceSize: Int = 2
+}
+
+/// Only run a drawing clock for the short-lived reaction, never for idle cards.
+struct GardenEffect: View {
+    let duration: Double
+    let onComplete: () -> Void
+    let draw: (inout GraphicsContext, CGSize, CGFloat) -> Void
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+            Canvas { context, size in
+                let phase = min(1, max(0, timeline.date.timeIntervalSince(start) / duration))
+                draw(&context, size, phase)
+            }
+        }
+        .task {
+            do { try await Task.sleep(for: .seconds(duration)) }
+            catch { return }
+            onComplete()
+        }
+        .accessibilityHidden(true)
+    }
 }

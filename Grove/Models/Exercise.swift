@@ -7,6 +7,9 @@ class Exercise {
     var name: String
     var muscleGroup: MuscleGroup
     var muscleSubgroup: String?
+    /// Supporting muscles as `TrainingRegion` case names, e.g. ["triceps", "shoulders"] for bench press.
+    /// For Full Body exercises the first entry stands in as the primary region.
+    var secondaryMuscles: [String] = []
     var isBuiltIn: Bool = true
     var createdBy: User?
 

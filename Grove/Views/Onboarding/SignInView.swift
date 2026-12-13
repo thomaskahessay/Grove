@@ -24,7 +24,7 @@ struct SignInView: View {
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [Color.groveSage.opacity(0.12), Color.clear],
+                                colors: [Color.groveAccent.opacity(0.12), Color.clear],
                                 center: .center,
                                 startRadius: 30,
                                 endRadius: 80
@@ -43,14 +43,14 @@ struct SignInView: View {
                 VStack(spacing: 10) {
                     Text("Grove")
                         .font(.system(size: 38, weight: .bold, design: .default))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .opacity(appeared ? 1 : 0)
                         .offset(y: appeared ? 0 : 12)
                         .animation(.easeOut(duration: 0.5).delay(0.15), value: appeared)
 
                     Text("Track your growth, one rep at a time")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                         .opacity(appeared ? 1 : 0)
@@ -80,10 +80,10 @@ struct SignInView: View {
                     Text("Continue without Sign In")
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
-                        .background(Color.groveSage.opacity(0.1))
+                        .background(Color.groveAccent.opacity(0.1))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 #endif
@@ -95,7 +95,7 @@ struct SignInView: View {
             .animation(.easeOut(duration: 0.5).delay(0.35), value: appeared)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.groveBackground)
+        .background(OnboardingBackdrop())
         .ignoresSafeArea()
         .onAppear {
             appeared = true

@@ -14,13 +14,13 @@ struct SetupChoiceStep: View {
                 VStack(spacing: 10) {
                     Text("How do you want to\nset up your workouts?")
                         .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .multilineTextAlignment(.center)
                         .lineSpacing(4)
 
                     Text("You can change anything later")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 12)
@@ -62,16 +62,16 @@ struct SetupChoiceStep: View {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: icon)
                     .font(.title2)
-                    .foregroundStyle(isSelected ? .white : Color.groveSage)
+                    .foregroundStyle(isSelected ? .white : Color.groveAccent)
                     .frame(width: 32)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title)
                         .font(.headline)
-                        .foregroundStyle(isSelected ? .white : Color.groveText)
+                        .foregroundStyle(isSelected ? .white : Color.groveInk)
                     Text(subtitle)
                         .font(.subheadline)
-                        .foregroundStyle(isSelected ? .white.opacity(0.85) : Color.groveTextSecondary)
+                        .foregroundStyle(isSelected ? .white.opacity(0.85) : Color.groveNeutral)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -80,22 +80,22 @@ struct SetupChoiceStep: View {
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? .white : Color.groveSage.opacity(0.3))
+                    .foregroundStyle(isSelected ? .white : Color.groveAccent.opacity(0.3))
             }
             .padding(18)
             .background(
                 isSelected
                     ? AnyShapeStyle(LinearGradient(
-                        colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                        colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                         startPoint: .leading, endPoint: .trailing))
-                    : AnyShapeStyle(Color.groveCardBackground)
+                    : AnyShapeStyle(Color.grovePanel)
             )
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
-                    .stroke(isSelected ? Color.clear : Color.groveSage.opacity(0.15), lineWidth: 1)
+                    .stroke(isSelected ? Color.clear : Color.groveAccent.opacity(0.15), lineWidth: 1)
             )
-            .shadow(color: isSelected ? Color.groveSage.opacity(0.25) : .clear, radius: 8, y: 4)
+            .shadow(color: isSelected ? Color.groveAccent.opacity(0.25) : .clear, radius: 8, y: 4)
         }
         .buttonStyle(.plain)
     }

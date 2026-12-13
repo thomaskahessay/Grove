@@ -5,9 +5,9 @@ struct ConfettiView: View {
     @State private var isAnimating = false
 
     private let colors: [Color] = [
-        .groveSage,
-        .groveTerracotta,
-        .groveWarmSand,
+        .groveAccent,
+        .groveSky,
+        .groveNeutral,
         Color(hex: "B8D4A8"),
         Color(hex: "E89B7B")
     ]
@@ -102,7 +102,7 @@ private struct ConfettiPiece: View {
 
 #Preview {
     ZStack {
-        Color.groveBackground
+        Color.groveCanvas
         ConfettiView()
     }
 }

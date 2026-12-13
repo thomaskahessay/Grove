@@ -56,7 +56,7 @@ struct FriendProfileView: View {
         .background(alignment: .top) {
             if let profile = profileData?.profile { backgroundPlant(profile) }
         }
-        .background(Color.groveBackground.ignoresSafeArea())
+        .groveNavigationBackdrop()
         .expandedPhoto($expandedPhoto, name: profileData?.profile.displayName ?? "")
         .navigationTitle(profileData?.profile.displayName ?? "Profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -122,7 +122,7 @@ struct FriendProfileView: View {
                 .frame(width: 90, height: 90)
                 .overlay {
                     Circle()
-                        .fill(Color.groveSage.opacity(0.15))
+                        .fill(Color.groveAccent.opacity(0.15))
                         .frame(width: 80, height: 80)
                         .overlay {
                             if let data = profile.profileImageData,
@@ -136,7 +136,7 @@ struct FriendProfileView: View {
                                 Text(profile.initials)
                                     .font(.title2)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(Color.groveSage)
+                                    .foregroundStyle(Color.groveAccent)
                             }
                         }
                         .clipShape(Circle())
@@ -154,7 +154,7 @@ struct FriendProfileView: View {
             Text(profile.displayName)
                 .font(.title3)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             HStack(spacing: 6) {
                 Text("Member since \(memberSinceText(profile.memberSince))")
@@ -165,7 +165,7 @@ struct FriendProfileView: View {
                 Text(PlantStage.from(streak: profile.currentStreak).displayName)
                     .font(.caption2)
                     .fontWeight(.medium)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
         }
         .frame(maxWidth: .infinity)
@@ -181,19 +181,19 @@ struct FriendProfileView: View {
                 HStack(spacing: 12) {
                     Image(systemName: connection.level.icon)
                         .font(.title3)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                         .frame(width: 36, height: 36)
-                        .background(Color.groveSage.opacity(0.15))
+                        .background(Color.groveAccent.opacity(0.15))
                         .clipShape(Circle())
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(connection.level.rawValue)
                             .font(.subheadline)
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                         Text("\(connection.score) connection points")
                             .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
 
                     Spacer()
@@ -218,7 +218,7 @@ struct FriendProfileView: View {
                         )
                         interactionStat(
                             icon: "leaf.fill",
-                            color: Color.groveSage,
+                            color: Color.groveAccent,
                             sent: breakdown.seedsSent,
                             received: breakdown.seedsReceived,
                             label: "Seeds"
@@ -240,11 +240,11 @@ struct FriendProfileView: View {
                 }
             }
             .padding(14)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
         } else if !buildMutualIndicators(data).isEmpty {
             mutualRows(data)
                 .padding(14)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
         }
     }
 
@@ -254,11 +254,11 @@ struct FriendProfileView: View {
                 HStack(spacing: 8) {
                     Image(systemName: indicator.icon)
                         .font(.caption)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                         .frame(width: 20)
                     Text(indicator.text)
                         .font(.caption)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Spacer()
                 }
             }
@@ -273,7 +273,7 @@ struct FriendProfileView: View {
             Text("\(sent + received)")
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -311,7 +311,7 @@ struct FriendProfileView: View {
         }
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 14))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
     }
 
@@ -319,11 +319,11 @@ struct FriendProfileView: View {
         VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.caption)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
             Text(value)
                 .font(.title3)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -333,7 +333,7 @@ struct FriendProfileView: View {
 
     private var statDivider: some View {
         Rectangle()
-            .fill(Color.groveText.opacity(0.1))
+            .fill(Color.groveInk.opacity(0.1))
             .frame(width: 1, height: 40)
     }
 
@@ -382,16 +382,16 @@ struct FriendProfileView: View {
                     HStack(alignment: .top, spacing: 14) {
                         Image(systemName: "calendar.badge.clock")
                             .font(.title2)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                             .frame(width: 36)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Program")
                                 .font(.headline)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                             Text(splitName)
                                 .font(.subheadline)
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
                             if let days = profile.daysPerWeek {
                                 Text([
                                     "\(days) days/week",
@@ -411,10 +411,10 @@ struct FriendProfileView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "trophy.fill")
                             .font(.caption)
-                            .foregroundStyle(Color.groveTerracotta)
+                            .foregroundStyle(Color.groveSky)
                         Text("Recent PRs")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                     }
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -422,10 +422,10 @@ struct FriendProfileView: View {
                                 Text(name)
                                     .font(.caption)
                                     .fontWeight(.medium)
-                                    .foregroundStyle(Color.groveTerracotta)
+                                    .foregroundStyle(Color.groveSky)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 6)
-                                    .background(Color.groveTerracotta.opacity(0.1))
+                                    .background(Color.groveSky.opacity(0.1))
                                     .clipShape(Capsule())
                             }
                         }
@@ -434,7 +434,7 @@ struct FriendProfileView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
         }
     }
@@ -446,7 +446,7 @@ struct FriendProfileView: View {
             HStack {
                 Text("Shared Workouts")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Spacer()
                 if data.recentWorkouts.count > Self.previewCount {
                     NavigationLink {
@@ -457,7 +457,7 @@ struct FriendProfileView: View {
                     } label: {
                         Text("See All")
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
             }
@@ -551,10 +551,10 @@ private struct CircularProgressView: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.groveWarmSand.opacity(0.3), lineWidth: 3)
+                .stroke(Color.groveNeutral.opacity(0.3), lineWidth: 3)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(Color.groveSage, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(Color.groveAccent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
     }

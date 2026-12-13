@@ -6,7 +6,6 @@ struct GlassButtonStyle: ButtonStyle {
         configuration.label
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(.ultraThinMaterial)
             .glassEffect()
             .clipShape(Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1.0)
@@ -15,7 +14,7 @@ struct GlassButtonStyle: ButtonStyle {
     }
 }
 
-/// Primary action button with sage background
+/// Primary action button with a landscape fill
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -26,7 +25,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(isEnabled ? Color.groveSage : Color.groveWarmSand)
+            .background(isEnabled ? Color.groveFill : Color.groveNeutral)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1.0) : 0.6)
             .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
@@ -39,15 +38,15 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .foregroundStyle(Color.groveTerracotta)
+            .foregroundStyle(Color.groveSky)
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(Color.groveTerracotta.opacity(0.1))
+            .background(Color.groveSky.opacity(0.1))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.groveTerracotta, lineWidth: 1.5)
+                    .stroke(Color.groveSky, lineWidth: 1.5)
             )
             .opacity(configuration.isPressed ? 0.8 : 1.0)
             .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
@@ -63,7 +62,6 @@ struct GlassIconButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: size * 0.45))
             .frame(width: size, height: size)
-            .background(.ultraThinMaterial)
             .glassEffect()
             .clipShape(Circle())
             .opacity(configuration.isPressed ? 0.8 : 1.0)
@@ -116,7 +114,7 @@ extension ButtonStyle where Self == DestructiveButtonStyle {
 
 #Preview("Button Styles") {
     ZStack {
-        Color.groveBackground
+        Color.groveCanvas
             .ignoresSafeArea()
 
         VStack(spacing: 20) {

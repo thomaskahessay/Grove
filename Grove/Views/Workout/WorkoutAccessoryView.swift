@@ -24,7 +24,7 @@ struct WorkoutAccessoryView: View {
                 Text(sessionManager.activeWorkout?.name ?? "Workout")
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
@@ -39,7 +39,7 @@ struct WorkoutAccessoryView: View {
                     }
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                     .labelStyle(.titleAndIcon)
                     .transition(.opacity)
                 }
@@ -48,7 +48,7 @@ struct WorkoutAccessoryView: View {
                     Image(systemName: "chevron.up")
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
             .padding(.horizontal, isInline ? 12 : 16)
@@ -63,15 +63,15 @@ struct WorkoutAccessoryView: View {
     private var progressRing: some View {
         ZStack {
             Circle()
-                .stroke(Color.groveSage.opacity(0.2), lineWidth: 2.5)
+                .stroke(Color.groveAccent.opacity(0.2), lineWidth: 2.5)
             Circle()
                 .trim(from: 0, to: sessionManager.workoutProgressFraction)
-                .stroke(Color.groveSage, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .stroke(Color.groveAccent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.spring(response: 0.4, dampingFraction: 0.8), value: sessionManager.workoutProgressFraction)
             Image(systemName: "dumbbell.fill")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
         }
         .frame(width: 24, height: 24)
     }

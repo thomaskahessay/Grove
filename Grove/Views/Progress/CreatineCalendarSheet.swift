@@ -53,19 +53,23 @@ struct CreatineCalendarSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                monthHeader
-                weekdayHeader
-                calendarGrid
+                VStack(spacing: 18) {
+                    monthHeader
+                    weekdayHeader
+                    calendarGrid
+                }
+                .padding(.vertical, 16)
+                .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 20))
                 Spacer()
             }
             .padding()
-            .background(Color.groveBackground.ignoresSafeArea())
+            .groveNavigationBackdrop()
             .navigationTitle("Creatine History")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
         }
@@ -78,7 +82,7 @@ struct CreatineCalendarSheet: View {
             Button { shiftMonth(-1) } label: {
                 Image(systemName: "chevron.left")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
 
             Spacer()
@@ -86,10 +90,10 @@ struct CreatineCalendarSheet: View {
             VStack(spacing: 2) {
                 Text(monthName)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Text("\(loggedCountThisMonth)/\(daysInMonth) days")
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
 
             Spacer()
@@ -97,7 +101,7 @@ struct CreatineCalendarSheet: View {
             Button { shiftMonth(1) } label: {
                 Image(systemName: "chevron.right")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(canGoForward ? Color.groveSage : Color.groveSage.opacity(0.3))
+                    .foregroundStyle(canGoForward ? Color.groveAccent : Color.groveAccent.opacity(0.3))
             }
             .disabled(!canGoForward)
         }
@@ -111,7 +115,7 @@ struct CreatineCalendarSheet: View {
             ForEach(Array(daySymbols.enumerated()), id: \.offset) { _, symbol in
                 Text(symbol)
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -141,11 +145,11 @@ struct CreatineCalendarSheet: View {
                         .frame(width: 40, height: 40)
                         .background(
                             Circle()
-                                .fill(isLogged ? Color.groveSage : Color.clear)
+                                .fill(isLogged ? Color.groveFill : Color.clear)
                         )
                         .overlay(
                             Circle()
-                                .stroke(date == today ? Color.groveSage.opacity(0.5) : Color.clear, lineWidth: 2)
+                                .stroke(date == today ? Color.groveAccent.opacity(0.5) : Color.clear, lineWidth: 2)
                         )
                 }
                 .disabled(isFuture)
@@ -156,9 +160,9 @@ struct CreatineCalendarSheet: View {
     // MARK: - Helpers
 
     private func dayTextColor(isLogged: Bool, isFuture: Bool) -> Color {
-        if isFuture { return Color.groveTextSecondary.opacity(0.4) }
+        if isFuture { return Color.groveNeutral.opacity(0.4) }
         if isLogged { return .white }
-        return Color.groveText
+        return Color.groveInk
     }
 
     private var canGoForward: Bool {

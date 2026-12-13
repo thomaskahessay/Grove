@@ -29,7 +29,7 @@ struct QuickStartSection: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Quick Start")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
@@ -38,7 +38,7 @@ struct QuickStartSection: View {
                         title: "Empty",
                         subtitle: "Blank workout",
                         icon: "plus.circle.fill",
-                        color: Color.groveWarmSand
+                        color: Color.groveNeutral
                     ) {
                         workoutConfig = WorkoutCreationConfig(category: nil)
                     }
@@ -49,7 +49,7 @@ struct QuickStartSection: View {
                             title: template.name,
                             subtitle: "\(template.exerciseIDs.count) exercises",
                             icon: iconName(for: template.category),
-                            color: Color.groveTerracotta
+                            color: Color.groveSky
                         ) {
                             startWorkoutFromTemplate(template)
                         }
@@ -61,7 +61,7 @@ struct QuickStartSection: View {
                             title: category.rawValue,
                             subtitle: "Quick start",
                             icon: iconName(for: category),
-                            color: Color.groveSage
+                            color: Color.groveAccent
                         ) {
                             workoutConfig = WorkoutCreationConfig(category: category)
                         }
@@ -119,7 +119,7 @@ struct QuickStartButton: View {
                     Text(title)
                         .font(.subheadline)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
 
@@ -133,7 +133,7 @@ struct QuickStartButton: View {
             }
             .frame(width: 100, height: 90, alignment: .topLeading)
             .padding(12)
-            .background(Color.groveCardBackground)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
         }
@@ -144,6 +144,6 @@ struct QuickStartButton: View {
 #Preview {
     QuickStartSection()
         .padding()
-        .background(Color.groveBackground)
+        .background { GroveBackdrop() }
         .modelContainer(for: [WorkoutTemplate.self])
 }

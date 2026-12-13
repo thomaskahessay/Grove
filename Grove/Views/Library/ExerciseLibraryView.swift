@@ -69,7 +69,7 @@ struct ExerciseLibraryView: View {
                     } header: {
                         HStack {
                             Image(systemName: iconName(for: muscleGroup))
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
                             Text(muscleGroup.rawValue)
                                 .textCase(.uppercase)
                         }
@@ -78,12 +78,14 @@ struct ExerciseLibraryView: View {
             }
             .listStyle(.insetGrouped)
             .searchable(text: $searchText, prompt: "Search exercises")
+            .scrollContentBackground(.hidden)
+            .groveNavigationBackdrop()
             .navigationTitle("Exercises")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: { showingAddExercise = true }) {
                         Image(systemName: "plus.circle.fill")
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
             }
@@ -124,10 +126,10 @@ struct FilterChip: View {
             Text(title)
                 .font(.subheadline)
                 .fontWeight(isSelected ? .semibold : .regular)
-                .foregroundStyle(isSelected ? .white : Color.groveText)
+                .foregroundStyle(isSelected ? .white : Color.groveInk)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(isSelected ? Color.groveSage : Color.groveWarmSand.opacity(0.5))
+                .background(isSelected ? Color.groveFill : Color.grovePanel)
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -144,7 +146,7 @@ struct ExerciseRowView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(exercise.name)
                     .font(.body)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 if let subgroup = exercise.muscleSubgroup {
                     Text(subgroup)
@@ -158,7 +160,7 @@ struct ExerciseRowView: View {
             if !exercise.isBuiltIn {
                 Image(systemName: "person.fill")
                     .font(.caption)
-                    .foregroundStyle(Color.groveTerracotta)
+                    .foregroundStyle(Color.groveSky)
             }
         }
         .padding(.vertical, 4)

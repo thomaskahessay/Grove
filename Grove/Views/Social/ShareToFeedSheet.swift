@@ -24,7 +24,7 @@ struct ShareToFeedSheet: View {
                 VStack(spacing: 4) {
                     Text(workout.name)
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     if let date = workout.completedAt {
                         Text(formattedDate(date))
                             .font(.subheadline)
@@ -45,9 +45,9 @@ struct ShareToFeedSheet: View {
                     }
                 }
                 .font(.subheadline)
-                .tint(.groveSage)
+                .tint(.groveAccent)
                 .padding(16)
-                .background(Color.groveCardBackground)
+                .background(Color.grovePanel)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 Spacer()
@@ -66,14 +66,14 @@ struct ShareToFeedSheet: View {
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
-                            .background(Color.groveSage)
+                            .background(Color.groveFill)
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
                 }
                 .disabled(isSharing)
             }
             .padding()
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("Share Workout")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

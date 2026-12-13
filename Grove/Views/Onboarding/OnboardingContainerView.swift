@@ -23,7 +23,7 @@ struct OnboardingContainerView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color.groveBackground.ignoresSafeArea()
+            OnboardingBackdrop()
 
             // Content
             Group {
@@ -91,7 +91,7 @@ struct OnboardingContainerView: View {
                             } label: {
                                 Image(systemName: "chevron.left")
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                                     .frame(width: 44, height: 44)
                             }
                             .transition(.opacity)
@@ -103,7 +103,7 @@ struct OnboardingContainerView: View {
                         HStack(spacing: 8) {
                             ForEach(0..<progressSteps.count, id: \.self) { index in
                                 Capsule()
-                                    .fill(index <= progressIndex ? Color.groveSage : Color.groveSage.opacity(0.2))
+                                    .fill(index <= progressIndex ? Color.groveAccent : Color.groveAccent.opacity(0.2))
                                     .frame(height: 4)
                                     .animation(.easeInOut(duration: 0.3), value: progressIndex)
                             }
@@ -159,4 +159,11 @@ struct OnboardingContainerView: View {
 #Preview {
     OnboardingContainerView()
         .modelContainer(for: User.self, inMemory: true)
+}
+
+struct OnboardingBackdrop: View {
+    var body: some View {
+        Color.groveBackground.ignoresSafeArea()
+            .overlay { GroveBackdrop() }
+    }
 }

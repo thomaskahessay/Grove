@@ -10,26 +10,26 @@ struct MinimizedWorkoutCardView: View {
                 ZStack(alignment: .leading) {
                     Color.clear
                     Capsule()
-                        .fill(Color.groveSage)
+                        .fill(Color.groveFill)
                         .frame(width: geo.size.width * sessionManager.workoutProgressFraction)
                         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: sessionManager.workoutProgressFraction)
                 }
             }
             .frame(height: 3)
-            .background(Color.groveSage.opacity(0.15))
+            .background(Color.groveAccent.opacity(0.15))
             .clipShape(Capsule())
 
             HStack(spacing: 12) {
                 // Workout indicator
                 Circle()
-                    .fill(Color.groveSage)
+                    .fill(Color.groveFill)
                     .frame(width: 8, height: 8)
 
                 // Workout name
                 Text(sessionManager.activeWorkout?.name ?? "Workout")
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Spacer()
 
@@ -43,7 +43,7 @@ struct MinimizedWorkoutCardView: View {
                     }
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                     .transition(.opacity)
                 }
 
@@ -51,7 +51,7 @@ struct MinimizedWorkoutCardView: View {
                 Image(systemName: "chevron.up")
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -60,7 +60,7 @@ struct MinimizedWorkoutCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.groveSage.opacity(0.3), lineWidth: 1)
+                .stroke(Color.groveAccent.opacity(0.3), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.1), radius: 8, y: 4)
         .onTapGesture {

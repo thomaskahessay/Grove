@@ -18,12 +18,12 @@ struct TrainingWeekBar: View {
                 } label: {
                     VStack(spacing: 8) {
                         Circle()
-                            .fill(isTraining ? Color.groveSage : Color.groveCardBackground)
+                            .fill(isTraining ? Color.groveFill : Color.grovePanel)
                             .frame(width: 38, height: 38)
                             .overlay(
                                 Circle()
                                     .stroke(
-                                        isTraining ? Color.clear : Color.groveSage.opacity(0.15),
+                                        isTraining ? Color.clear : Color.groveAccent.opacity(0.15),
                                         lineWidth: 1
                                     )
                             )
@@ -35,13 +35,13 @@ struct TrainingWeekBar: View {
                                 }
                             }
                             .shadow(
-                                color: isTraining ? Color.groveSage.opacity(0.2) : .clear,
+                                color: isTraining ? Color.groveAccent.opacity(0.2) : .clear,
                                 radius: 4, y: 2
                             )
 
                         Text(dayAbbreviations[index])
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(isTraining ? Color.groveText : Color.groveTextSecondary.opacity(0.6))
+                            .foregroundStyle(isTraining ? Color.groveInk : Color.groveNeutral.opacity(0.6))
                     }
                 }
                 .buttonStyle(.plain)

@@ -14,6 +14,9 @@ struct ProgressView: View {
     @Query(sort: \WorkoutPlan.date) private var allPlans: [WorkoutPlan]
     @Query private var creatineLogs: [CreatineLog]
 
+    @Query private var catalog: [Exercise]
+    @State private var page = ProgressPage.overview
+    @State private var moreTrends = false
     @State private var showingExercisePicker = false
     @State private var unlockedBanner: [AchievementType] = []
     @State private var searchText = ""
@@ -78,10 +81,41 @@ struct ProgressView: View {
     private var screen: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 12) {
                     if completedWorkouts.isEmpty {
                         emptyStateView
                     } else {
+                        Picker("Progress", selection: $page) {
+                            ForEach(ProgressPage.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }.pickerStyle(.segmented)
+                        TrainingDashboard(
+                            snapshot: TrainingSnapshot(workouts: completedWorkouts, plans: allPlans, exercises: catalog),
+                            exercises: exercisesWithHistory.map(\.exercise), unit: unitLabel,
+                            userID: currentUser?.appleUserID ?? "local", page: $page,
+                            detail: { selectedExerciseForDetail = $0 },
+                            allExercises: { showingExercisePicker = true },
+                            more: { moreTrends = true }
+                        )
+                    }
+
+                    Spacer(minLength: 32)
+                }
+                .padding(.horizontal)
+                .padding(.top, 8)
+            }
+            .groveNavigationBackdrop()
+            .navigationTitle("Progress")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if !completedWorkouts.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("More trends", systemImage: "chart.bar.xaxis") { moreTrends = true }
+                    }
+                }
+            }
+            .navigationDestination(isPresented: $moreTrends) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
                         weeklySummaryCard
                         muscleBalanceCard
                         prShowcase
@@ -98,16 +132,12 @@ struct ProgressView: View {
                         programSection
                         insightsCard
                         achievementsSection
-                    }
-
-                    Spacer(minLength: 32)
+                    }.padding()
                 }
-                .padding(.horizontal)
-                .padding(.top, 8)
+                .groveNavigationBackdrop()
+                .navigationTitle("More trends")
+                .navigationBarTitleDisplayMode(.inline)
             }
-            .background(Color.groveBackground)
-            .navigationTitle("Progress")
-            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $selectedExerciseForDetail) { exercise in
                 ExerciseProgressDetailView(initialExercise: exercise)
             }
@@ -139,7 +169,7 @@ struct ProgressView: View {
         var volume: Double = 0
         for workout in workouts {
             for log in workout.exercises where log.status == .completed {
-                for set in log.sets where set.isCompleted && set.bodyweightModifier != .assisted {
+                for set in log.sets where set.isCompleted && !set.isWarmup && set.bodyweightModifier != .assisted {
                     volume += (set.weight ?? 0) * Double(set.reps ?? 0)
                 }
             }
@@ -159,7 +189,7 @@ struct ProgressView: View {
 
         let weekWorkouts = completedWorkouts.filter { workout in
             guard let date = workout.completedAt else { return false }
-            return date >= monday && date <= calendar.date(byAdding: .day, value: 1, to: sunday)!
+            return date >= monday && date < calendar.date(byAdding: .day, value: 1, to: sunday)!
         }
 
         let weekPlans = allPlans.filter { $0.date >= monday && $0.date <= sunday }
@@ -168,17 +198,17 @@ struct ProgressView: View {
 
         let weekVolume: Double = totalVolume(for: weekWorkouts)
 
-        // Average workout duration
-        let avgMinutes: Int = weekWorkouts.isEmpty ? 0 : {
-            let totalDuration = weekWorkouts.reduce(0.0) { $0 + $1.duration }
-            return Int(totalDuration / Double(weekWorkouts.count) / 60)
-        }()
+        let duration = weekWorkouts.reduce(0.0) { $0 + $1.duration }
+        let minutes = Int(duration / 60)
+        let time = minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes) min"
+        let avgMinutes = completedCount == 0 ? 0 : minutes / completedCount
 
         // Last week volume for trend badge
         let lastMonday = calendar.date(byAdding: .day, value: -7, to: monday)!
+        let lastWeekCutoff = calendar.date(byAdding: .day, value: -7, to: Date())!
         let lastWeekWorkouts = completedWorkouts.filter { workout in
             guard let date = workout.completedAt else { return false }
-            return date >= lastMonday && date < monday
+            return date >= lastMonday && date <= lastWeekCutoff
         }
         let lastWeekVolume: Double = totalVolume(for: lastWeekWorkouts)
         let volumeTrendIcon: String = {
@@ -191,22 +221,34 @@ struct ProgressView: View {
         let volumeTrendColor: Color = {
             guard lastWeekVolume > 0, weekVolume > 0 else { return .secondary }
             let change = ((weekVolume - lastWeekVolume) / lastWeekVolume) * 100
-            if change > 5 { return Color.groveSage }
+            if change > 5 { return Color.groveAccent }
             else if change < -5 { return Color.groveMutedRust }
             else { return .secondary }
         }()
 
-        return VStack(spacing: 14) {
+        return VStack(spacing: 12) {
             HStack {
                 Text("This Week")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Spacer()
 
+                if avgMinutes > 0 {
+                    Text("Avg \(avgMinutes) min")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Text(weekRangeString(monday: monday, sunday: sunday))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            HStack(alignment: .top, spacing: 6) {
+                weeklyMetric("Workouts", value: plannedCount > 0 ? "\(completedCount)/\(plannedCount)" : "\(completedCount)")
+                weeklyMetric("Time", value: time)
+                weeklyMetric("Volume", value: "\(weekVolume.formatted(.number.precision(.fractionLength(0)))) \(unitLabel)",
+                             trend: volumeTrendIcon, trendColor: volumeTrendColor)
             }
 
             // Day indicators
@@ -231,36 +273,31 @@ struct ProgressView: View {
                         ZStack {
                             if hasWorkout {
                                 Circle()
-                                    .fill(Color.groveSage)
-                                    .frame(width: 28, height: 28)
+                                    .fill(Color.groveFill)
+                                    .frame(width: 22, height: 22)
                                 Image(systemName: "checkmark")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(.white)
                             } else if isRest {
-                                Circle()
-                                    .fill(Color.groveWarmSand.opacity(0.5))
-                                    .frame(width: 28, height: 28)
-                                Image(systemName: "moon.fill")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(Color.groveWarmSand)
+                                RestDayIndicator(size: 22)
                             } else if plan != nil && !isPast {
                                 Circle()
-                                    .strokeBorder(Color.groveSage, lineWidth: 2)
-                                    .frame(width: 28, height: 28)
+                                    .strokeBorder(Color.groveAccent, lineWidth: 2)
+                                    .frame(width: 22, height: 22)
                             } else if plan != nil && isPast {
                                 Circle()
                                     .strokeBorder(Color.groveMutedRust.opacity(0.6), lineWidth: 2)
-                                    .frame(width: 28, height: 28)
+                                    .frame(width: 22, height: 22)
                             } else {
                                 Circle()
-                                    .fill(Color.groveWarmSand.opacity(0.2))
-                                    .frame(width: 28, height: 28)
+                                    .fill(Color.groveNeutral.opacity(0.2))
+                                    .frame(width: 22, height: 22)
                             }
                         }
 
                         if isToday {
                             Circle()
-                                .fill(Color.groveSage)
+                                .fill(Color.groveFill)
                                 .frame(width: 4, height: 4)
                         } else {
                             Spacer().frame(height: 4)
@@ -269,57 +306,32 @@ struct ProgressView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-
-            // Stats pills
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Image(systemName: "dumbbell.fill")
-                        .font(.caption2)
-                        .foregroundStyle(Color.groveSage)
-                    Text(plannedCount > 0 ? "\(completedCount)/\(plannedCount)" : "\(completedCount)")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
-
-                HStack(spacing: 4) {
-                    Image(systemName: "scalemass.fill")
-                        .font(.caption2)
-                        .foregroundStyle(Color.groveTerracotta)
-                    Text("\(formatVolume(weekVolume)) \(unitLabel)")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-                    if !volumeTrendIcon.isEmpty {
-                        Image(systemName: volumeTrendIcon)
-                            .font(.caption2)
-                            .foregroundStyle(volumeTrendColor)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
-
-                HStack(spacing: 4) {
-                    Image(systemName: "clock.fill")
-                        .font(.caption2)
-                        .foregroundStyle(Color.groveWarmSand)
-                    Text(avgMinutes > 0 ? "\(avgMinutes) min" : "--")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
-            }
         }
         .padding(16)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func weeklyMetric(_ label: String, value: String, trend: String = "", trendColor: Color = .secondary) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 2) {
+                Text(value)
+                    .font(.title3.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.groveAccent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                if !trend.isEmpty {
+                    Image(systemName: trend)
+                        .font(.caption2)
+                        .foregroundStyle(trendColor)
+                }
+            }
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Section 1b: Sets per Muscle
@@ -343,6 +355,9 @@ struct ProgressView: View {
     }
 
     private var muscleBalanceCard: some View {
+        let labelWidth: CGFloat = 70
+        let countWidth: CGFloat = 24
+        let gap: CGFloat = 10
         let rows = weeklySetsByMuscle
         let maxSets = max(rows.map(\.sets).max() ?? 0, Self.weeklySetTarget.upperBound)
         let untrained = rows.filter { $0.sets == 0 }.map(\.group.rawValue)
@@ -351,49 +366,53 @@ struct ProgressView: View {
             HStack {
                 Text("Sets per Muscle")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Spacer()
                 Text("Last 7 days")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            VStack(spacing: 10) {
+            VStack(spacing: 0) {
                 ForEach(rows, id: \.group) { row in
-                    HStack(spacing: 10) {
+                    HStack(spacing: gap) {
                         Text(row.group.rawValue)
                             .font(.caption)
-                            .foregroundStyle(Color.groveText)
-                            .frame(width: 70, alignment: .leading)
+                            .foregroundStyle(Color.groveInk)
+                            .frame(width: labelWidth, alignment: .leading)
 
                         GeometryReader { geo in
-                            let width = geo.size.width
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(Color.groveWarmSand.opacity(0.2))
-                                // Shaded target range
-                                Rectangle()
-                                    .fill(Color.groveSage.opacity(0.1))
-                                    .frame(width: width * CGFloat(Self.weeklySetTarget.upperBound - Self.weeklySetTarget.lowerBound) / CGFloat(maxSets))
-                                    .offset(x: width * CGFloat(Self.weeklySetTarget.lowerBound) / CGFloat(maxSets))
-                                Capsule()
-                                    .fill(muscleBarColor(sets: row.sets))
-                                    .frame(width: row.sets > 0 ? max(6, width * CGFloat(row.sets) / CGFloat(maxSets)) : 0)
-                            }
+                            let unit = geo.size.width / CGFloat(maxSets)
+                            Capsule()
+                                .fill(muscleBarColor(sets: row.sets))
+                                .frame(width: CGFloat(row.sets) * unit, height: 10)
+                                .frame(maxHeight: .infinity)
                         }
-                        .frame(height: 10)
-                        .clipShape(Capsule())
+                        .frame(height: 24)
 
                         Text("\(row.sets)")
                             .font(.caption)
                             .fontWeight(.semibold)
                             .monospacedDigit()
-                            .foregroundStyle(row.sets == 0 ? .secondary : Color.groveText)
-                            .frame(width: 24, alignment: .trailing)
+                            .foregroundStyle(row.sets == 0 ? .secondary : Color.groveInk)
+                            .frame(width: countWidth, alignment: .trailing)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(row.group.rawValue), \(row.sets) sets")
+                    .accessibilityLabel("\(row.group.rawValue), \(Double(row.sets).setsLabel)")
                 }
+            }
+            .background {
+                // One continuous band, aligned with the bars between label and count columns.
+                GeometryReader { proxy in
+                    let unit = proxy.size.width / CGFloat(maxSets)
+                    let target = Self.weeklySetTarget
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.groveAccent.opacity(0.16))
+                        .frame(width: CGFloat(target.upperBound - target.lowerBound) * unit)
+                        .offset(x: CGFloat(target.lowerBound) * unit)
+                }
+                .padding(.leading, labelWidth + gap)
+                .padding(.trailing, countWidth + gap)
             }
 
             Group {
@@ -404,7 +423,7 @@ struct ProgressView: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(Color.groveTextSecondary)
+            .foregroundStyle(Color.groveNeutral)
 
             Text("The shaded band is \(Self.weeklySetTarget.lowerBound)–\(Self.weeklySetTarget.upperBound) sets, a common weekly range for building muscle.")
                 .font(.caption2)
@@ -412,16 +431,14 @@ struct ProgressView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
-        .background(Color.groveCardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private static let weeklySetTarget = 10...20
 
     private func muscleBarColor(sets: Int) -> Color {
-        if sets >= Self.weeklySetTarget.lowerBound { return Color.groveSage }
-        return Color.groveTerracotta.opacity(0.8)
+        if sets >= Self.weeklySetTarget.lowerBound { return Color.groveAccent }
+        return Color.groveSky.opacity(0.8)
     }
 
     // MARK: - Section 2: Personal Records
@@ -434,14 +451,14 @@ struct ProgressView: View {
                 HStack {
                     Text("Personal Records")
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Spacer()
                     Text("See All")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                     Image(systemName: "chevron.right")
                         .font(.caption)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
                 .contentShape(Rectangle())
             }
@@ -451,15 +468,12 @@ struct ProgressView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "trophy")
                         .font(.title3)
-                        .foregroundStyle(Color.groveWarmSand)
+                        .foregroundStyle(Color.groveNeutral)
                     Text("Complete workouts to start tracking PRs")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
@@ -472,11 +486,16 @@ struct ProgressView: View {
                                 PRCard(record: record, unitLabel: unitLabel, isNew: isRecentPR(record))
                             }
                             .buttonStyle(.plain)
+                            .containerRelativeFrame(.horizontal)
                         }
                     }
+                    .scrollTargetLayout()
                 }
+                .scrollTargetBehavior(.viewAligned)
             }
         }
+        .padding(16)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     // MARK: - Section 3: Exercise Progress
@@ -485,7 +504,7 @@ struct ProgressView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Exercise Progress")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             VStack(spacing: 0) {
                 let topExercises = Array(exercisesWithHistory.prefix(5))
@@ -498,7 +517,7 @@ struct ProgressView: View {
                                 Text(item.exercise.name)
                                     .font(.subheadline)
                                     .fontWeight(.medium)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
 
                                 Text("\(item.count) workouts")
                                     .font(.caption)
@@ -509,25 +528,22 @@ struct ProgressView: View {
 
                             // Mini sparkline
                             MiniSparkline(dataPoints: sparklineData(for: item.exercise))
-                                .frame(width: 60, height: 24)
+                                .frame(width: 96, height: 26)
 
                             Image(systemName: "chevron.right")
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 9)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
 
                     if index < topExercises.count - 1 {
-                        Divider().padding(.leading, 14)
+                        Divider()
                     }
                 }
             }
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
 
             if exercisesWithHistory.count > 5 {
                 Button {
@@ -540,14 +556,15 @@ struct ProgressView: View {
                             .font(.subheadline)
                             .fontWeight(.medium)
                     }
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
             }
         }
+        .padding(16)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     // MARK: - Section 4: Consistency
@@ -568,7 +585,7 @@ struct ProgressView: View {
         return VStack(alignment: .leading, spacing: 12) {
             Text("Consistency")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             VStack(spacing: 16) {
                 // Adherence
@@ -581,7 +598,7 @@ struct ProgressView: View {
                             Text("\(adherencePercent)%")
                                 .font(.title)
                                 .fontWeight(.bold)
-                                .foregroundStyle(adherencePercent >= 75 ? Color.groveSage : Color.groveTerracotta)
+                                .foregroundStyle(adherencePercent >= 75 ? Color.groveAccent : Color.groveSky)
                         }
 
                         Spacer()
@@ -589,11 +606,11 @@ struct ProgressView: View {
                         // Progress ring
                         ZStack {
                             Circle()
-                                .stroke(Color.groveWarmSand.opacity(0.3), lineWidth: 6)
+                                .stroke(Color.groveNeutral.opacity(0.3), lineWidth: 6)
                             Circle()
                                 .trim(from: 0, to: Double(adherencePercent) / 100)
                                 .stroke(
-                                    adherencePercent >= 75 ? Color.groveSage : Color.groveTerracotta,
+                                    adherencePercent >= 75 ? Color.groveAccent : Color.groveSky,
                                     style: StrokeStyle(lineWidth: 6, lineCap: .round)
                                 )
                                 .rotationEffect(.degrees(-90))
@@ -619,34 +636,34 @@ struct ProgressView: View {
                                     x: .value("Week", week.label),
                                     y: .value("Count", week.count)
                                 )
-                                .foregroundStyle(Color.groveSage.gradient)
+                                .foregroundStyle(Color.groveAccent.gradient)
                                 .cornerRadius(4)
                             }
 
                             if let goal = currentUser?.preferredDaysPerWeek, goal > 0 {
                                 RuleMark(y: .value("Goal", goal))
-                                    .foregroundStyle(Color.groveTerracotta.opacity(0.6))
+                                    .foregroundStyle(Color.groveSky.opacity(0.6))
                                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                                     .annotation(position: .top, alignment: .trailing) {
                                         Text("Goal")
                                             .font(.system(size: 9))
-                                            .foregroundStyle(Color.groveTerracotta)
+                                            .foregroundStyle(Color.groveSky)
                                     }
                             }
                         }
                         .chartYAxis {
                             AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
                                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                                    .foregroundStyle(Color.groveWarmSand.opacity(0.3))
+                                    .foregroundStyle(Color.groveNeutral.opacity(0.3))
                                 // Hierarchical .secondary renders invisible on y-axis labels here; use an explicit color.
                                 AxisValueLabel()
-                                    .foregroundStyle(Color.groveText.opacity(0.45))
+                                    .foregroundStyle(Color.groveNeutral)
                             }
                         }
                         .chartXAxis {
                             AxisMarks { _ in
                                 AxisValueLabel()
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.groveNeutral)
                             }
                         }
                         .frame(height: 120)
@@ -659,10 +676,10 @@ struct ProgressView: View {
                     HStack(spacing: 24) {
                         HStack(spacing: 6) {
                             Image(systemName: "flame.fill")
-                                .foregroundStyle(Color.groveTerracotta)
+                                .foregroundStyle(Color.groveSky)
                             Text("\(user.currentStreak)")
                                 .fontWeight(.semibold)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                             Text("current")
                                 .foregroundStyle(.secondary)
                         }
@@ -670,10 +687,10 @@ struct ProgressView: View {
 
                         HStack(spacing: 6) {
                             Image(systemName: "trophy.fill")
-                                .foregroundStyle(Color.groveWarmSand)
+                                .foregroundStyle(Color.groveNeutral)
                             Text("\(user.longestStreak)")
                                 .fontWeight(.semibold)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                             Text("longest")
                                 .foregroundStyle(.secondary)
                         }
@@ -685,8 +702,7 @@ struct ProgressView: View {
                 }
             }
             .padding(.vertical, 16)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
         }
     }
 
@@ -715,24 +731,24 @@ struct ProgressView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "drop.fill")
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                 Text("Creatine")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Spacer()
                 Text("\(loggedCount)/\(daysInMonth) in \(monthName)")
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
 
             // Progress bar
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.groveSage.opacity(0.15))
+                        .fill(Color.groveAccent.opacity(0.15))
                         .frame(height: 8)
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.groveSage)
+                        .fill(Color.groveFill)
                         .frame(width: geo.size.width * min(progress, 1.0), height: 8)
                 }
             }
@@ -743,14 +759,13 @@ struct ProgressView: View {
             HStack(spacing: 3) {
                 ForEach(Array(weeks.enumerated()), id: \.offset) { _, logged in
                     Circle()
-                        .fill(logged ? Color.groveSage : Color.groveSage.opacity(0.15))
+                        .fill(logged ? Color.groveAccent : Color.groveAccent.opacity(0.15))
                         .frame(width: 6, height: 6)
                 }
             }
         }
         .padding(16)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func creatineWeeklyDots(calendar: Calendar, today: Date, startOfMonth: Date, dayOfMonth: Int) -> [Bool] {
@@ -769,7 +784,7 @@ struct ProgressView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Your Program")
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
@@ -777,7 +792,7 @@ struct ProgressView: View {
                                 Text(user.preferredSplit.rawValue)
                                     .font(.title3)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
 
                                 Text("\(user.preferredDaysPerWeek) days/week · \(user.preferredRepRange.rawValue)")
                                     .font(.subheadline)
@@ -797,7 +812,7 @@ struct ProgressView: View {
                                         .foregroundStyle(.secondary)
 
                                     Circle()
-                                        .fill(isTraining ? Color.groveSage : Color.groveWarmSand.opacity(0.3))
+                                        .fill(isTraining ? Color.groveFill : Color.groveNeutral.opacity(0.3))
                                         .frame(width: 24, height: 24)
                                         .overlay {
                                             if isTraining {
@@ -821,7 +836,7 @@ struct ProgressView: View {
                                             Text(item.day)
                                                 .font(.caption)
                                                 .fontWeight(.medium)
-                                                .foregroundStyle(Color.groveSage)
+                                                .foregroundStyle(Color.groveAccent)
                                                 .frame(width: 32, alignment: .leading)
                                             Text(item.name)
                                                 .font(.caption)
@@ -833,8 +848,7 @@ struct ProgressView: View {
                         }
                     }
                     .padding(16)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-                    .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+                    .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
                 }
             }
         }
@@ -855,7 +869,7 @@ struct ProgressView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Insights")
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
 
                         VStack(alignment: .leading, spacing: 10) {
                             ForEach(insights) { insight in
@@ -867,15 +881,14 @@ struct ProgressView: View {
 
                                     Text(insight.message)
                                         .font(.subheadline)
-                                        .foregroundStyle(Color.groveText)
+                                        .foregroundStyle(Color.groveInk)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-                        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+                        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
                     }
                 }
             }
@@ -892,14 +905,14 @@ struct ProgressView: View {
                 HStack {
                     Text("Achievements")
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Spacer()
                     Text("See All")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                     Image(systemName: "chevron.right")
                         .font(.caption)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
                 .contentShape(Rectangle())
             }
@@ -914,7 +927,7 @@ struct ProgressView: View {
                     Text("\(unlocked) / \(total) earned")
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     Spacer()
                 }
@@ -929,7 +942,7 @@ struct ProgressView: View {
 
                         ZStack {
                             Circle()
-                                .fill(isUnlocked ? Color.groveSage : Color.groveWarmSand.opacity(0.2))
+                                .fill(isUnlocked ? Color.groveFill : Color.groveNeutral.opacity(0.2))
                                 .frame(width: 32, height: 32)
 
                             Image(systemName: type.icon)
@@ -948,16 +961,16 @@ struct ProgressView: View {
                     HStack(spacing: 12) {
                         Image(systemName: nextUp.type.icon)
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveTerracotta)
+                            .foregroundStyle(Color.groveSky)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Next: \(nextUp.type.rawValue)")
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
 
                             SwiftUI.ProgressView(value: nextUp.progressFraction)
-                                .tint(Color.groveSage)
+                                .tint(Color.groveAccent)
                         }
 
                         Text("\(nextUp.currentValue)/\(nextUp.targetValue)")
@@ -968,8 +981,7 @@ struct ProgressView: View {
                 }
             }
             .padding(.bottom, 14)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
         }
     }
 
@@ -979,11 +991,11 @@ struct ProgressView: View {
         VStack(spacing: 16) {
             Image(systemName: "chart.line.uptrend.xyaxis")
                 .font(.system(size: 48))
-                .foregroundStyle(Color.groveWarmSand)
+                .foregroundStyle(Color.groveNeutral)
 
             Text("No workout data yet")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Text("Complete some workouts to see your progress here.")
                 .font(.subheadline)
@@ -991,7 +1003,8 @@ struct ProgressView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 80)
+        .padding(.vertical, 64)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     // MARK: - Helpers
@@ -1019,35 +1032,27 @@ struct ProgressView: View {
         return "\(formatter.string(from: monday)) – \(formatter.string(from: sunday))"
     }
 
-    private func formatVolume(_ volume: Double) -> String {
-        if volume >= 1000 {
-            return String(format: "%.1fk", volume / 1000)
-        } else {
-            return String(format: "%.0f", volume)
-        }
-    }
-
     private func sparklineData(for exercise: Exercise) -> [Double] {
         var points: [Double] = []
-        for workout in completedWorkouts.reversed() {
+        for workout in completedWorkouts {
             guard let log = workout.exercises.first(where: {
                 $0.exercise?.id == exercise.id && $0.status == .completed
             }) else { continue }
 
-            let maxWeight = log.sets.filter { $0.isCompleted }
+            let maxWeight = log.sets.filter { $0.isCompleted && !$0.isWarmup && $0.bodyweightModifier != .assisted }
                 .compactMap { $0.weight }.max() ?? 0
             if maxWeight > 0 { points.append(maxWeight) }
             if points.count >= 6 { break }
         }
-        return points
+        return points.reversed()
     }
 
     private func insightColor(_ name: String) -> Color {
         switch name {
-        case "sage": return Color.groveSage
-        case "terracotta": return Color.groveTerracotta
+        case "sage": return Color.groveAccent
+        case "terracotta": return Color.groveSky
         case "rust": return Color.groveMutedRust
-        default: return Color.groveSage
+        default: return Color.groveAccent
         }
     }
 
@@ -1123,50 +1128,43 @@ private struct PRCard: View {
     let isNew: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        HStack(spacing: 10) {
+            Image(systemName: "trophy.fill")
+                .foregroundStyle(Color.groveSky)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(record.exercise?.name ?? "Unknown")
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(Color.groveText)
-                    .lineLimit(1)
-
-                Spacer()
-
-                if isNew {
-                    Text("NEW")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.groveTerracotta, in: Capsule())
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.groveInk)
+                HStack(spacing: 6) {
+                    if isNew {
+                        Text("New")
+                            .foregroundStyle(Color.groveAccent)
+                    }
+                    Text(record.achievedAt.formatted(.dateTime.month(.abbreviated).day()))
                 }
-            }
-
-            Text("\(record.weight.formatted()) \(unitLabel)")
-                .font(.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(Color.groveTerracotta)
-
-            Text("\(record.reps) reps")
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(.secondary)
-
-            Text(record.achievedAt.formatted(.dateTime.month(.abbreviated).day()))
-                .font(.caption2)
+            }
+            Spacer(minLength: 2)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text("\(record.weight.formatted()) \(unitLabel)")
+                    .font(.headline)
+                    .foregroundStyle(Color.groveInk)
+                Text("\(record.reps) reps")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Image(systemName: "chevron.right")
+                .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(12)
-        .frame(width: 140)
-        .background(Color.groveCardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+        .contentShape(Rectangle())
     }
 }
 
 // MARK: - Mini Sparkline
 
-private struct MiniSparkline: View {
+struct MiniSparkline: View {
     let dataPoints: [Double]
 
     var body: some View {
@@ -1176,9 +1174,12 @@ private struct MiniSparkline: View {
                     x: .value("Index", index),
                     y: .value("Value", value)
                 )
-                .foregroundStyle(Color.groveSage)
-                .interpolationMethod(.catmullRom)
+                .foregroundStyle(Color.groveAccent)
+                .symbol(.circle)
+                .symbolSize(16)
+                .interpolationMethod(.monotone)
             }
+            .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
@@ -1316,7 +1317,7 @@ struct ExercisePickerSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.exercise.name)
                                     .font(.body)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
 
                                 Text("\(item.count) workouts")
                                     .font(.caption)
@@ -1327,7 +1328,7 @@ struct ExercisePickerSheet: View {
 
                             if selectedExercise?.id == item.exercise.id {
                                 Image(systemName: "checkmark")
-                                    .foregroundStyle(Color.groveSage)
+                                    .foregroundStyle(Color.groveAccent)
                             }
                         }
                         .contentShape(Rectangle())
@@ -1335,13 +1336,15 @@ struct ExercisePickerSheet: View {
                     .buttonStyle(.plain)
                     .listRowBackground(
                         selectedExercise?.id == item.exercise.id
-                            ? Color.groveSage.opacity(0.1)
+                            ? Color.groveAccent.opacity(0.1)
                             : Color.clear
                     )
                 }
             }
             .listStyle(.plain)
             .searchable(text: $searchText, prompt: "Search exercises")
+            .scrollContentBackground(.hidden)
+            .groveNavigationBackdrop()
             .navigationTitle("Select Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1372,7 +1375,7 @@ struct ExerciseProgressChart: View {
             )
             .foregroundStyle(
                 LinearGradient(
-                    colors: [Color.groveSage.opacity(0.25), Color.groveSage.opacity(0.02)],
+                    colors: [Color.groveAccent.opacity(0.25), Color.groveAccent.opacity(0.02)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -1383,7 +1386,7 @@ struct ExerciseProgressChart: View {
                 x: .value("Date", point.date),
                 y: .value(metric.shortName, point.value)
             )
-            .foregroundStyle(Color.groveSage)
+            .foregroundStyle(Color.groveAccent)
             .lineStyle(StrokeStyle(lineWidth: 2.5))
             .interpolationMethod(.catmullRom)
 
@@ -1391,30 +1394,30 @@ struct ExerciseProgressChart: View {
                 x: .value("Date", point.date),
                 y: .value(metric.shortName, point.value)
             )
-            .foregroundStyle(selectedPoint?.id == point.id ? Color.groveTerracotta : Color.groveSage)
+            .foregroundStyle(selectedPoint?.id == point.id ? Color.groveSky : Color.groveAccent)
             .symbolSize(selectedPoint?.id == point.id ? 60 : 20)
 
             if let selected = selectedPoint, selected.id == point.id {
                 RuleMark(x: .value("Date", point.date))
-                    .foregroundStyle(Color.groveSage.opacity(0.3))
+                    .foregroundStyle(Color.groveAccent.opacity(0.3))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(Color.groveWarmSand.opacity(0.5))
+                    .foregroundStyle(Color.groveNeutral.opacity(0.5))
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(Color.groveWarmSand.opacity(0.5))
+                    .foregroundStyle(Color.groveNeutral.opacity(0.5))
                 // Hierarchical .secondary renders invisible on y-axis labels here; use an explicit color.
                 AxisValueLabel()
-                    .foregroundStyle(Color.groveText.opacity(0.45))
+                    .foregroundStyle(Color.groveNeutral)
             }
         }
         .chartOverlay { proxy in
@@ -1489,7 +1492,7 @@ struct TooltipView: View {
             Text(formattedValue)
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Text(formattedDate)
                 .font(.caption2)
@@ -1497,7 +1500,7 @@ struct TooltipView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 8))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
     }
 }

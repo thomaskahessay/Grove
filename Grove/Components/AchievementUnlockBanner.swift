@@ -30,19 +30,19 @@ struct AchievementUnlockBannerModifier: ViewModifier {
         HStack(spacing: 12) {
             Image(systemName: type.icon)
                 .font(.title3)
-                .foregroundStyle(Color.groveTerracotta)
+                .foregroundStyle(Color.groveSky)
                 .frame(width: 36, height: 36)
-                .background(Color.groveTerracotta.opacity(0.15))
+                .background(Color.groveSky.opacity(0.15))
                 .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Achievement unlocked")
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                 Text(extra > 0 ? "\(type.rawValue) +\(extra) more" : type.rawValue)
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
             }
             Spacer(minLength: 0)
         }

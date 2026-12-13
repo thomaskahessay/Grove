@@ -24,7 +24,7 @@ struct SunlightPromptCard: View {
                 Image(systemName: "sun.max.fill")
                     .foregroundStyle(.orange)
                 Text(selectedName.map { "Sunlight goes to \($0)" } ?? "Send your sunlight (optional)")
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
             .font(.caption)
 
@@ -52,7 +52,7 @@ struct SunlightPromptCard: View {
         } label: {
             VStack(spacing: 3) {
                 Circle()
-                    .fill(isSelected ? Color.orange.opacity(0.25) : Color.groveSage.opacity(0.15))
+                    .fill(isSelected ? Color.orange.opacity(0.25) : Color.groveAccent.opacity(0.15))
                     .frame(width: 40, height: 40)
                     .overlay {
                         if let data = item.friendProfileImageData, let img = UIImage(data: data) {
@@ -64,7 +64,7 @@ struct SunlightPromptCard: View {
                             Text(initials(for: item.friendName))
                                 .font(.caption2)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(isSelected ? .orange : Color.groveSage)
+                                .foregroundStyle(isSelected ? .orange : Color.groveAccent)
                         }
                     }
                     .overlay {
@@ -76,18 +76,18 @@ struct SunlightPromptCard: View {
                                 .font(.system(size: 10))
                                 .foregroundStyle(.orange)
                                 .padding(2)
-                                .background(Circle().fill(Color.groveBackground))
+                                .background(Circle().fill(Color.groveCanvas))
                         }
                     }
 
                 Text(firstName(item))
                     .font(.system(size: 10))
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .lineLimit(1)
 
                 Text(alreadySent ? "sent" : recency(item.completedAt))
                     .font(.system(size: 9))
-                    .foregroundStyle(!alreadySent && Calendar.current.isDateInToday(item.completedAt) ? Color.groveSage : Color.groveTextSecondary)
+                    .foregroundStyle(!alreadySent && Calendar.current.isDateInToday(item.completedAt) ? Color.groveAccent : Color.groveNeutral)
             }
             .frame(width: 52)
             .opacity(alreadySent ? 0.45 : 1)
@@ -120,5 +120,5 @@ struct SunlightPromptCard: View {
     @Previewable @State var selected: String?
     SunlightPromptCard(candidates: SocialPreviewData.feedItems, selectedItemID: $selected)
         .padding()
-        .background(Color.groveBackground)
+        .background { GroveBackdrop() }
 }

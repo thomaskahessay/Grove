@@ -31,17 +31,17 @@ struct PendingPostBanner: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: entry.needsManualRetry ? "exclamationmark.icloud.fill" : "icloud.and.arrow.up")
                 .font(.title3)
-                .foregroundStyle(entry.hasFailed ? Color.groveMutedRust : Color.groveSage)
+                .foregroundStyle(entry.hasFailed ? Color.groveMutedRust : Color.groveAccent)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,11 +54,11 @@ struct PendingPostBanner: View {
                 }
                 .font(.subheadline.weight(.semibold))
                 .buttonStyle(.bordered)
-                .tint(.groveSage)
+                .tint(.groveAccent)
             }
         }
         .padding(12)
-        .background((entry.hasFailed ? Color.groveMutedRust : Color.groveSage).opacity(0.1))
+        .background((entry.hasFailed ? Color.groveMutedRust : Color.groveAccent).opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }

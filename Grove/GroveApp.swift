@@ -145,6 +145,7 @@ struct GroveApp: App {
 
     private var mainContent: some View {
         ContentView()
+            .tint(Color.groveAccent)
             .environment(workoutSessionManager)
             .environment(socialService)
     }

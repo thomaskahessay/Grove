@@ -12,6 +12,8 @@ struct TemplateImportSheet: View {
     @State private var templateName: String
     @State private var selectedCategory: TemplateCategory
     @State private var createMissing = false
+    /// The user's muscle group picks for missing exercises, keyed by lowercased name.
+    @State private var groupChoices: [String: MuscleGroup] = [:]
     @State private var imported = false
 
     init(sharedTemplate: SharedTemplate) {
@@ -35,7 +37,9 @@ struct TemplateImportSheet: View {
             names: sharedTemplate.exerciseNames,
             allExercises: allExercises,
             context: modelContext,
-            createMissing: false
+            createMissing: false,
+            details: sharedTemplate.exerciseDetails ?? [],
+            groupOverrides: groupChoices
         )
     }
 
@@ -56,7 +60,7 @@ struct TemplateImportSheet: View {
                         HStack(spacing: 8) {
                             Image(systemName: "person.fill")
                                 .font(.caption)
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
                             Text("Shared by \(sharedBy)")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -67,7 +71,7 @@ struct TemplateImportSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Template Name")
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
 
                         TextField("Template name", text: $templateName)
                             .textFieldStyle(.roundedBorder)
@@ -83,7 +87,7 @@ struct TemplateImportSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Category")
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -100,8 +104,8 @@ struct TemplateImportSheet: View {
                                         }
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 6)
-                                        .background(selectedCategory == category ? Color.groveSage : Color.groveCardBackground)
-                                        .foregroundStyle(selectedCategory == category ? .white : Color.groveText)
+                                        .background(selectedCategory == category ? Color.groveFill : Color.grovePanel)
+                                        .foregroundStyle(selectedCategory == category ? .white : Color.groveInk)
                                         .clipShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
@@ -115,7 +119,7 @@ struct TemplateImportSheet: View {
                         HStack {
                             Text("Exercises")
                                 .font(.headline)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
 
                             Spacer()
 
@@ -144,13 +148,13 @@ struct TemplateImportSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Create missing exercises")
                                         .font(.subheadline)
-                                        .foregroundStyle(Color.groveText)
+                                        .foregroundStyle(Color.groveInk)
                                     Text("Adds them as custom exercises")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                             }
-                            .tint(Color.groveSage)
+                            .tint(Color.groveAccent)
                         }
 
                         VStack(spacing: 0) {
@@ -158,17 +162,19 @@ struct TemplateImportSheet: View {
                                 HStack(spacing: 12) {
                                     Text("\(index + 1)")
                                         .font(.headline)
-                                        .foregroundStyle(resolved.exercise != nil ? Color.groveSage : Color.groveMutedRust)
+                                        .foregroundStyle(resolved.exercise != nil ? Color.groveAccent : Color.groveMutedRust)
                                         .frame(width: 28)
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(resolved.name)
                                             .font(.body)
-                                            .foregroundStyle(resolved.exercise != nil ? Color.groveText : Color.groveTextSecondary)
+                                            .foregroundStyle(resolved.exercise != nil ? Color.groveInk : Color.groveNeutral)
                                         if let exercise = resolved.exercise {
                                             Text(exercise.muscleGroup.rawValue)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
+                                        } else if createMissing {
+                                            groupPicker(for: resolved)
                                         } else {
                                             Text("Not found")
                                                 .font(.caption)
@@ -181,7 +187,7 @@ struct TemplateImportSheet: View {
                                     if resolved.exercise != nil {
                                         Image(systemName: "checkmark.circle.fill")
                                             .font(.body)
-                                            .foregroundStyle(Color.groveSage)
+                                            .foregroundStyle(Color.groveAccent)
                                     } else {
                                         Image(systemName: "exclamationmark.circle.fill")
                                             .font(.body)
@@ -197,7 +203,7 @@ struct TemplateImportSheet: View {
                                 }
                             }
                         }
-                        .background(Color.groveCardBackground)
+                        .background(Color.grovePanel)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
 
@@ -206,7 +212,7 @@ struct TemplateImportSheet: View {
                 .padding()
             }
             .scrollContentBackground(.hidden)
-            .background(Color.groveBackground.ignoresSafeArea())
+            .groveNavigationBackdrop()
             .navigationTitle("Import Template")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -226,12 +232,38 @@ struct TemplateImportSheet: View {
         }
     }
 
+    /// Muscle group for a missing exercise, preset from the sender's info or a guess from its name.
+    private func groupPicker(for resolved: ExerciseResolver.ResolvedExercise) -> some View {
+        let key = resolved.name.lowercased()
+        let current = groupChoices[key] ?? resolved.suggestedGroup ?? .fullBody
+        return Menu {
+            Picker("Muscle group", selection: Binding(
+                get: { current },
+                set: { groupChoices[key] = $0 }
+            )) {
+                ForEach(MuscleGroup.allCases, id: \.self) { group in
+                    Text(group.rawValue).tag(group)
+                }
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Text("New · \(current.rawValue)")
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .font(.caption)
+            .foregroundStyle(Color.groveAccent)
+        }
+        .accessibilityLabel("Muscle group for \(resolved.name): \(current.rawValue)")
+    }
+
     private func importTemplate() {
         let resolved = ExerciseResolver.resolve(
             names: sharedTemplate.exerciseNames,
             allExercises: allExercises,
             context: modelContext,
-            createMissing: createMissing
+            createMissing: createMissing,
+            details: sharedTemplate.exerciseDetails ?? [],
+            groupOverrides: groupChoices
         )
 
         let exerciseIDs = resolved.compactMap { $0.exercise?.id }

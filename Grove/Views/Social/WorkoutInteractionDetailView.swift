@@ -5,8 +5,10 @@ struct WorkoutInteractionDetailView: View {
     let item: SharedWorkoutItem
 
     @Environment(CloudKitSocialService.self) private var socialService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var users: [User]
     @State private var detailedInteractions: InteractionSummary?
+    @State private var reaction: InteractionType?
     @State private var isLoading = true
     @State private var selectedSeedItem: SharedWorkoutItem?
 
@@ -23,7 +25,6 @@ struct WorkoutInteractionDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Hero: plant scene behind header + stats
                 heroSection
 
                 // Exercises
@@ -36,7 +37,7 @@ struct WorkoutInteractionDetailView: View {
             }
             .padding(.bottom, 32)
         }
-        .background(Color.groveBackground)
+        .groveNavigationBackdrop()
         .navigationTitle(item.workoutName)
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -49,26 +50,15 @@ struct WorkoutInteractionDetailView: View {
         }
         .sheet(item: $selectedSeedItem) { seedItem in
             SeedPickerSheet(item: seedItem) { message, isCustom in
-                // Optimistic local update
-                var summary = detailedInteractions ?? .empty(for: item.id)
-                summary.seeds.append(SeedMessage(
-                    id: UUID().uuidString,
-                    senderID: socialService.currentUserID ?? "",
-                    senderName: myName,
-                    senderProfileImageData: myProfileImageData,
-                    message: String(message.prefix(60)),
-                    isCustom: isCustom,
-                    createdAt: Date()
-                ))
-                detailedInteractions = summary
-
                 Task {
-                    await socialService.sendSeed(
-                        to: seedItem.id,
-                        recipientID: seedItem.userID,
-                        message: message,
-                        isCustom: isCustom
-                    )
+                    if await socialService.sendSeed(
+                        to: seedItem.id, recipientID: seedItem.userID, message: message, isCustom: isCustom
+                    ), let seed = socialService.interactionsByWorkout[seedItem.id]?.seeds.last {
+                        var summary = detailedInteractions ?? .empty(for: seedItem.id)
+                        summary.seeds.append(seed)
+                        detailedInteractions = patchMyProfile(in: summary)
+                        reaction = .seed
+                    }
                 }
             }
             .presentationDetents([.medium])
@@ -79,30 +69,24 @@ struct WorkoutInteractionDetailView: View {
     // MARK: - Hero
 
     private var heroSection: some View {
-        ZStack {
-            CardSceneBackgroundView(interactions: heroInteractions, hasPRs: item.hasPRs, soilPosition: 0.55)
-
-            VStack(alignment: .leading, spacing: 0) {
-                // Name + date at the top
-                headerSection
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
-
-                Spacer(minLength: 16)
-
-                // Stats card sits at the bottom, plants sprout from behind it
-                statsSection
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+        VStack(spacing: 0) {
+            headerSection.padding(14)
+            Color.clear.frame(height: CardSceneBackgroundView.openSpace)
+            statsSection
+            if !isOwnPost && !isLoading {
+                Divider().padding(.horizontal)
+                gardenActions.padding(.vertical, 4)
             }
         }
-        .frame(minHeight: 220)
+        .background {
+            CardSceneBackgroundView(interactions: heroInteractions, reaction: $reaction)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
                 .strokeBorder(
                     LinearGradient(
-                        colors: [Color.groveTerracotta.opacity(0.4), Color.groveTerracotta.opacity(0.15)],
+                        colors: [Color.groveSky.opacity(0.4), Color.groveSky.opacity(0.15)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
@@ -110,10 +94,10 @@ struct WorkoutInteractionDetailView: View {
                 )
                 .opacity(item.hasPRs ? 1 : 0)
         )
-        .waterShimmer(active: heroInteractions?.isWaterShimmerActive ?? false)
-        .sunlightGlow(active: heroInteractions?.isSunlightGlowActive ?? false)
+        .waterShimmer(active: !reduceMotion && heroInteractions?.isWaterShimmerActive == true)
+        .sunlightGlow(active: !reduceMotion && heroInteractions?.isSunlightGlowActive == true)
         .shadow(
-            color: item.hasPRs ? Color.groveTerracotta.opacity(0.15) : .black.opacity(0.05),
+            color: item.hasPRs ? Color.groveSky.opacity(0.15) : .black.opacity(0.05),
             radius: item.hasPRs ? 10 : 6,
             y: 2
         )
@@ -129,10 +113,10 @@ struct WorkoutInteractionDetailView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.friendName)
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Text(formattedDate)
                         .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
                 Spacer()
             }
@@ -158,8 +142,6 @@ struct WorkoutInteractionDetailView: View {
         }
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     private func statColumn(value: String, label: String) -> some View {
@@ -167,10 +149,10 @@ struct WorkoutInteractionDetailView: View {
             Text(value)
                 .font(.subheadline)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Text(label)
                 .font(.caption2)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
         }
         .frame(maxWidth: .infinity)
     }
@@ -182,18 +164,18 @@ struct WorkoutInteractionDetailView: View {
             Label("Exercises", systemImage: "dumbbell.fill")
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             ForEach(Array(exercises.enumerated()), id: \.offset) { _, exercise in
                 HStack(spacing: 8) {
                     Image(systemName: exercise.isPR ? "star.fill" : "checkmark.circle.fill")
                         .font(.caption2)
-                        .foregroundStyle(exercise.isPR ? Color.groveTerracotta : Color.groveSage)
+                        .foregroundStyle(exercise.isPR ? Color.groveSky : Color.groveAccent)
                         .frame(width: 14)
 
                     Text(exercise.name)
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     if exercise.isPR {
                         Text("PR")
@@ -201,7 +183,7 @@ struct WorkoutInteractionDetailView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
-                            .background(Color.groveTerracotta)
+                            .background(Color.groveFill)
                             .clipShape(Capsule())
                     }
 
@@ -210,18 +192,18 @@ struct WorkoutInteractionDetailView: View {
                     if let summary = exercise.summary {
                         Text(summary)
                             .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     } else if exercise.setCount > 0 {
                         Text("\(exercise.setCount) sets")
                             .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
                 }
                 .padding(.vertical, 4)
             }
         }
         .padding(14)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal)
     }
@@ -234,7 +216,7 @@ struct WorkoutInteractionDetailView: View {
                 Label("Garden", systemImage: "leaf.fill")
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
 
                 // Interaction counts
                 if let interactions = detailedInteractions {
@@ -244,13 +226,13 @@ struct WorkoutInteractionDetailView: View {
                     if waterCount > 0 || seedCount > 0 || sunlightCount > 0 {
                         HStack(spacing: 10) {
                             if waterCount > 0 {
-                                interactionCount(icon: "drop.fill", count: waterCount, color: .blue)
+                                interactionCount(icon: "drop.fill", count: waterCount, color: .groveSky)
                             }
                             if sunlightCount > 0 {
                                 interactionCount(icon: "sun.max.fill", count: sunlightCount, color: .orange)
                             }
                             if seedCount > 0 {
-                                interactionCount(icon: "leaf.fill", count: seedCount, color: .groveSage)
+                                interactionCount(icon: "leaf.fill", count: seedCount, color: .groveAccent)
                             }
                         }
                     }
@@ -270,11 +252,11 @@ struct WorkoutInteractionDetailView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "drop.fill")
                                 .font(.caption)
-                                .foregroundStyle(.blue)
+                                .foregroundStyle(Color.groveSky)
                             Text("Watered by")
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundStyle(Color.groveTextSecondary)
+                                .foregroundStyle(Color.groveNeutral)
                         }
                         HStack(spacing: -6) {
                             ForEach(Array(interactions.waterers.prefix(6).enumerated()), id: \.offset) { _, waterer in
@@ -290,7 +272,7 @@ struct WorkoutInteractionDetailView: View {
                             if interactions.waterers.count > 6 {
                                 Text("+\(interactions.waterers.count - 6)")
                                     .font(.caption2)
-                                    .foregroundStyle(Color.groveTextSecondary)
+                                    .foregroundStyle(Color.groveNeutral)
                                     .padding(.leading, 10)
                             }
                         }
@@ -307,7 +289,7 @@ struct WorkoutInteractionDetailView: View {
                             Text("Sunlight from")
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundStyle(Color.groveTextSecondary)
+                                .foregroundStyle(Color.groveNeutral)
                         }
                         ForEach(Array(interactions.sunlighters.enumerated()), id: \.offset) { _, sunlighter in
                             if sunlighter.senderID != socialService.currentUserID {
@@ -328,11 +310,11 @@ struct WorkoutInteractionDetailView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "leaf.fill")
                                 .font(.caption)
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
                             Text("Seeds")
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundStyle(Color.groveTextSecondary)
+                                .foregroundStyle(Color.groveNeutral)
                         }
                         ForEach(interactions.seeds) { seed in
                             if seed.senderID != socialService.currentUserID {
@@ -351,23 +333,16 @@ struct WorkoutInteractionDetailView: View {
                 if interactions.waterers.isEmpty && interactions.sunlighters.isEmpty && interactions.seeds.isEmpty {
                     Text("No interactions yet. Be the first!")
                         .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                         .frame(maxWidth: .infinity)
                         .padding()
                 }
 
-                // Action buttons (hidden on own posts)
-                if !isOwnPost {
-                    Divider()
-                        .padding(.vertical, 4)
-
-                    gardenActions
-                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal)
     }
@@ -399,10 +374,7 @@ struct WorkoutInteractionDetailView: View {
 
     // MARK: - Garden Actions
 
-    private var iWatered: Bool { detailedInteractions?.iWatered ?? socialService.interactionsByWorkout[item.id]?.iWatered ?? false }
-    private var iSunlit: Bool { detailedInteractions?.iSunlit ?? socialService.interactionsByWorkout[item.id]?.iSunlit ?? false }
-
-    private func applyOptimisticWater() {
+    private func recordWater() {
         var summary = detailedInteractions ?? .empty(for: item.id)
         summary.waterCount += 1
         summary.iWatered = true
@@ -411,7 +383,7 @@ struct WorkoutInteractionDetailView: View {
         detailedInteractions = summary
     }
 
-    private func applyOptimisticSunlight() {
+    private func recordSunlight() {
         var summary = detailedInteractions ?? .empty(for: item.id)
         summary.sunlightCount += 1
         summary.iSunlit = true
@@ -421,81 +393,25 @@ struct WorkoutInteractionDetailView: View {
     }
 
     private var gardenActions: some View {
-        HStack(spacing: 0) {
-            if !iWatered {
-                Button {
-                    let generator = UIImpactFeedbackGenerator(style: .light)
-                    generator.impactOccurred()
-                    applyOptimisticWater()
-                    Task {
-                        let success = await socialService.sendWater(to: item.id, recipientID: item.userID)
-                        if !success {
-                            // Revert on failure — re-fetch from server
-                            if let updated = await socialService.fetchDetailedInteractions(for: item.id) {
-                                detailedInteractions = updated
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "drop")
-                            .font(.caption)
-                        Text("Water")
-                            .font(.caption)
-                    }
-                    .foregroundStyle(.blue.opacity(0.8))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                }
+        InteractionBar(
+            summary: heroInteractions,
+            showSunlight: socialService.availableSunlightCount > 0,
+            reaction: $reaction,
+            onWater: {
+                guard await socialService.sendWater(to: item.id, recipientID: item.userID) else { return false }
+                recordWater()
+                return true
+            },
+            onSeed: { selectedSeedItem = item },
+            onSunlight: {
+                guard let source = await socialService.myLatestSharedWorkoutRecordName(),
+                      await socialService.sendSunlight(
+                        to: item.id, recipientID: item.userID, fromWorkoutRecordName: source
+                      ) else { return false }
+                recordSunlight()
+                return true
             }
-
-            Button {
-                selectedSeedItem = item
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "leaf")
-                        .font(.caption)
-                    Text("Seed")
-                        .font(.caption)
-                }
-                .foregroundStyle(Color.groveSage)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
-
-            if socialService.availableSunlightCount > 0 && !iSunlit {
-                Button {
-                    let generator = UIImpactFeedbackGenerator(style: .medium)
-                    generator.impactOccurred()
-                    applyOptimisticSunlight()
-                    Task {
-                        if let myWorkout = await socialService.myLatestSharedWorkoutRecordName() {
-                            let success = await socialService.sendSunlight(
-                                to: item.id,
-                                recipientID: item.userID,
-                                fromWorkoutRecordName: myWorkout
-                            )
-                            if !success {
-                                if let updated = await socialService.fetchDetailedInteractions(for: item.id) {
-                                    detailedInteractions = updated
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "sun.max.fill")
-                            .font(.caption)
-                        Text("Sunlight")
-                            .font(.caption)
-                    }
-                    .foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                }
-            }
-        }
-        .buttonStyle(.plain)
+        )
     }
 
     // MARK: - Helpers
@@ -505,11 +421,11 @@ struct WorkoutInteractionDetailView: View {
             miniAvatar(name: sunlighter.senderName, imageData: sunlighter.senderProfileImageData)
             Text(sunlighter.senderName)
                 .font(.caption)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             if let workoutName = sunlighter.earnedFromWorkoutName {
                 Text("after \(workoutName)")
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
         }
     }
@@ -522,14 +438,14 @@ struct WorkoutInteractionDetailView: View {
                     Text(seed.senderName)
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Text(seed.timeAgo)
                         .font(.caption2)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
                 Text(seed.message)
                     .font(.caption)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
             }
         }
     }
@@ -542,13 +458,13 @@ struct WorkoutInteractionDetailView: View {
             Text("\(count)")
                 .font(.caption2)
                 .fontWeight(.medium)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
         }
     }
 
     private func avatarView(size: CGFloat) -> some View {
         Circle()
-            .fill(Color.groveSage.opacity(0.15))
+            .fill(Color.groveAccent.opacity(0.15))
             .frame(width: size, height: size)
             .overlay {
                 if let data = item.friendProfileImageData,
@@ -561,14 +477,14 @@ struct WorkoutInteractionDetailView: View {
                     Text(initials(for: item.friendName))
                         .font(size > 30 ? .caption : .system(size: 8))
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
     }
 
     private func miniAvatar(name: String, imageData: Data?) -> some View {
         Circle()
-            .fill(Color.groveSage.opacity(0.15))
+            .fill(Color.groveAccent.opacity(0.15))
             .frame(width: 24, height: 24)
             .overlay {
                 if let data = imageData,
@@ -581,7 +497,7 @@ struct WorkoutInteractionDetailView: View {
                     Text(initials(for: name))
                         .font(.system(size: 8))
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
     }

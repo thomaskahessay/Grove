@@ -14,8 +14,13 @@ struct ContentView: View {
     @Query private var creatineLogs: [CreatineLog]
     @State private var showNotificationPrompt = false
     @State private var selectedTab: Int = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceLaunchMotion
     @State private var isLaunching = true
-    @State private var minimumTimeElapsed = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceLaunchTransparency
+
+    private var showingReveal: Bool {
+        isLaunching && selectedTab == 0 && !reduceLaunchMotion && !reduceLaunchTransparency
+    }
     @AppStorage("appearanceMode") private var appearanceMode: String = "System"
     @AppStorage("notificationPromptShown") private var notificationPromptShown = false
     @State private var coachMarkManager = CoachMarkManager()
@@ -71,8 +76,8 @@ struct ContentView: View {
         if isOnboardingComplete {
             ZStack {
                 mainAppView
-                    .preferredColorScheme(colorScheme)
-                    .opacity(isLaunching ? 0 : 1)
+                    .allowsHitTesting(!showingReveal)
+                    .accessibilityHidden(showingReveal)
                     .environment(coachMarkManager)
                     // Card growth scales to how many people could react to a post.
                     .environment(\.groveAudienceSize, max(socialService.friends.count, 1))
@@ -81,12 +86,13 @@ struct ContentView: View {
                     .environment(coachMarkManager)
                     .zIndex(0.5)
 
-                if isLaunching {
+                if showingReveal {
                     LaunchView()
                         .transition(.opacity)
                         .zIndex(1)
                 }
             }
+            .preferredColorScheme(colorScheme)
             .task {
                 sessionManager.user = users.first
                 sessionManager.resumeIncompleteWorkout(context: modelContext)
@@ -101,16 +107,7 @@ struct ContentView: View {
                     }
                 }
 
-                // Dismiss splash after a minimum time. Deliberately does not wait on the
-                // network preload below — CloudKit calls can hang indefinitely with no
-                // network path at all, and that must never block getting into the app.
-                Task {
-                    try? await Task.sleep(for: .seconds(2))
-                    minimumTimeElapsed = true
-                    dismissLaunchIfReady()
-                }
-
-                // Preload social feed in the background, independent of the splash timer.
+                // Keep network activity independent of the first frame.
                 Task {
                     guard let user = users.first else { return }
                     // Before the profile sync, so friends get today's streak, not yesterday's.
@@ -140,6 +137,17 @@ struct ContentView: View {
                    notificationService.authorizationStatus == .notDetermined {
                     showNotificationPrompt = true
                 }
+            }
+            .task {
+                guard isLaunching else { return }
+                // Let SwiftUI commit the initial layout before revealing controls.
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                withAnimation(showingReveal ? .easeInOut(duration: 0.68) : nil) {
+                    isLaunching = false
+                }
+                try? await Task.sleep(for: .milliseconds(800))
+                if !Task.isCancelled { coachMarkManager.startTourIfNeeded() }
             }
             .task(id: reminderScheduleKey) {
                 guard scenePhase == .active, let user = users.first else { return }
@@ -222,18 +230,6 @@ struct ContentView: View {
         }
     }
 
-    private func dismissLaunchIfReady() {
-        guard minimumTimeElapsed, isLaunching else { return }
-        withAnimation(.easeInOut(duration: 0.4)) {
-            isLaunching = false
-        }
-        // Start guided tour after launch animation completes
-        Task {
-            try? await Task.sleep(for: .seconds(0.8))
-            coachMarkManager.startTourIfNeeded()
-        }
-    }
-
     /// Friends' posts since you last looked at the Grove tab (none while you're on it).
     private var newGrovePosts: Int {
         guard selectedTab != 2 else { return 0 }
@@ -247,7 +243,7 @@ struct ContentView: View {
         ZStack(alignment: .bottom) {
             TabView(selection: $selectedTab) {
                 Tab("Today", systemImage: "sun.horizon.fill", value: 0) {
-                    HomeView()
+                    HomeView(revealing: showingReveal)
                 }
 
                 Tab("Progress", systemImage: "chart.bar.fill", value: 1) {
@@ -273,8 +269,10 @@ struct ContentView: View {
                     }
                 }
             }
-            .tint(.groveSage)
+            .tint(LandscapePalette.meadow(users.first?.landscapeStage ?? .seed).accent)
             // Kept expanded during the tour: its spotlights point at the tab buttons.
+            .toolbarBackground(.hidden, for: .tabBar)
+            .scrollEdgeEffectHidden(true, for: .bottom)
             .tabBarMinimizeBehavior(coachMarkManager.isActive ? .never : .onScrollDown)
             .modifier(WorkoutAccessoryModifier(isActive: sessionManager.isMinimized))
             .background {

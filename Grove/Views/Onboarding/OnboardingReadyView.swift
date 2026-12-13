@@ -17,9 +17,7 @@ struct OnboardingReadyView: View {
 
     var body: some View {
         ZStack {
-            // Background — solid color to match container (gradient gets clipped by parent)
-            Color.groveBackground
-                .ignoresSafeArea()
+            OnboardingBackdrop()
 
             VStack(spacing: 0) {
                 Spacer()
@@ -31,7 +29,7 @@ struct OnboardingReadyView: View {
                         Circle()
                             .fill(
                                 RadialGradient(
-                                    colors: [Color.groveSage.opacity(0.12), Color.clear],
+                                    colors: [Color.groveAccent.opacity(0.12), Color.clear],
                                     center: .center,
                                     startRadius: 40,
                                     endRadius: 120
@@ -71,7 +69,7 @@ struct OnboardingReadyView: View {
                         Text(greeting)
                             .font(.largeTitle)
                             .fontWeight(.bold)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                             .multilineTextAlignment(.center)
                             .opacity(appeared ? 1 : 0)
                             .offset(y: appeared ? 0 : 16)
@@ -79,7 +77,7 @@ struct OnboardingReadyView: View {
 
                         Text("Let's grow together.")
                             .font(.title3)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                             .opacity(appeared ? 1 : 0)
                             .offset(y: appeared ? 0 : 16)
                             .animation(.easeOut(duration: 0.5).delay(0.4), value: appeared)
@@ -112,13 +110,13 @@ struct OnboardingReadyView: View {
                     .frame(height: 54)
                     .background(
                         LinearGradient(
-                            colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                            colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+                    .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 48)
@@ -154,10 +152,10 @@ struct OnboardingReadyView: View {
             Text(value)
                 .font(.title3)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
             Text(label)
                 .font(.caption2)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
         }
     }
 

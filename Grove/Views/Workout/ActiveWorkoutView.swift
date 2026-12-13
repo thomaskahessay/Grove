@@ -49,8 +49,7 @@ struct ActiveWorkoutView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.groveBackground
-                    .ignoresSafeArea()
+                GroveBackdrop()
 
                 // Discarding deletes the workout while the dismissing cover can still re-render
                 // this view; reading the deleted logs' attributes then crashes SwiftData.
@@ -75,7 +74,7 @@ struct ActiveWorkoutView: View {
                         }
                     } label: {
                         Text("End")
-                            .foregroundStyle(Color.groveMutedRust)
+                            .foregroundStyle(Color.groveRustText)
                     }
                 }
 
@@ -85,7 +84,7 @@ struct ActiveWorkoutView: View {
                          ? (currentExercise?.exercise?.name ?? workout.name)
                          : workout.name)
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .animation(.easeInOut(duration: 0.2), value: exerciseNameVisible)
                 }
 
@@ -96,7 +95,7 @@ struct ActiveWorkoutView: View {
                         } label: {
                             Image(systemName: showingCardView ? "rectangle.expand.vertical" : "list.bullet")
                         }
-                        .tint(Color.groveSage)
+                        .tint(Color.groveAccent)
 
                         Button {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
@@ -105,7 +104,7 @@ struct ActiveWorkoutView: View {
                         } label: {
                             Image(systemName: "chevron.down.circle")
                         }
-                        .tint(Color.groveSage)
+                        .tint(Color.groveAccent)
                     }
                 }
             }
@@ -169,7 +168,7 @@ struct ActiveWorkoutView: View {
                 VStack(spacing: 16) {
                     Image(systemName: "forward.circle")
                         .font(.system(size: 48))
-                        .foregroundStyle(Color.groveWarmSand)
+                        .foregroundStyle(Color.groveNeutral)
                     Text("All exercises skipped")
                         .font(.headline)
                         .foregroundStyle(.secondary)
@@ -199,7 +198,7 @@ struct ActiveWorkoutView: View {
                         Label("Exercise", systemImage: "plus")
                             .font(.subheadline)
                     }
-                    .tint(Color.groveSage)
+                    .tint(Color.groveAccent)
                     .accessibilityLabel("Add exercise")
                 }
                 .padding(.horizontal)
@@ -269,7 +268,9 @@ struct ActiveWorkoutView: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.secondary)
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
             .disabled(currentExerciseIndex == 0)
+            .opacity(currentExerciseIndex == 0 ? 0.6 : 1)
 
             if isLastExercise {
                 Button {
@@ -299,7 +300,6 @@ struct ActiveWorkoutView: View {
             }
         }
         .padding()
-        .background(Color.groveBackground)
     }
 
     // MARK: - Card View
@@ -348,11 +348,11 @@ struct ActiveWorkoutView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(Color.groveCardBackground)
+                    .background(Color.grovePanel)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
             }
             .padding()
         }
@@ -529,7 +529,7 @@ struct ExerciseFullScreenCard: View {
                         Text(exerciseLog.exercise?.name ?? "Exercise")
                             .font(.title)
                             .fontWeight(.bold)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 48) // Clear the actions menu
                             .onScrollVisibilityChange { visible in
@@ -554,7 +554,7 @@ struct ExerciseFullScreenCard: View {
                                         .fontWeight(.medium)
                                 }
                             }
-                            .foregroundStyle(Color.groveTerracotta)
+                            .foregroundStyle(Color.groveRustText)
                         }
 
                         // Set progress bar (excludes warmup sets)
@@ -565,10 +565,10 @@ struct ExerciseFullScreenCard: View {
 
                             GeometryReader { geo in
                                 Capsule()
-                                    .fill(Color.groveWarmSand.opacity(0.3))
+                                    .fill(Color.groveNeutral.opacity(0.3))
                                     .overlay(alignment: .leading) {
                                         Capsule()
-                                            .fill(Color.groveSage)
+                                            .fill(Color.groveFill)
                                             .frame(width: total > 0 ? geo.size.width * CGFloat(completed) / CGFloat(total) : 0)
                                             .animation(.easeInOut(duration: 0.3), value: completed)
                                     }
@@ -612,7 +612,7 @@ struct ExerciseFullScreenCard: View {
                                       systemImage: "note.text")
                                     .font(.caption)
                                     .fontWeight(.medium)
-                                    .foregroundStyle(Color.groveTerracotta)
+                                    .foregroundStyle(Color.groveRustText)
                                 Spacer()
                                 Button {
                                     showingNotesHistory = true
@@ -622,17 +622,17 @@ struct ExerciseFullScreenCard: View {
                                         Image(systemName: "chevron.right")
                                     }
                                     .font(.caption)
-                                    .foregroundStyle(Color.groveSage)
+                                    .foregroundStyle(Color.groveAccent)
                                 }
                                 .buttonStyle(.plain)
                             }
                             Text(latest.text)
                                 .font(.subheadline)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
-                        .background(Color.groveWarmSand.opacity(0.25))
+                        .background(Color.groveNeutral.opacity(0.25))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .padding(.horizontal)
                     }
@@ -726,10 +726,10 @@ struct ExerciseFullScreenCard: View {
                                 Text("Add Set")
                             }
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                             .padding(.vertical, 12)
                             .frame(maxWidth: .infinity)
-                            .background(Color.groveCardBackground)
+                            .background(Color.grovePanel)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
@@ -747,7 +747,7 @@ struct ExerciseFullScreenCard: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.groveCardBackground)
+                    .background(Color.grovePanel)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .padding(.horizontal)
 
@@ -878,9 +878,9 @@ struct ExerciseFullScreenCard: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.headline)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .frame(width: 36, height: 36)
-                .background(Color.groveWarmSand.opacity(0.2))
+                .background(Color.groveNeutral.opacity(0.2))
                 .clipShape(Circle())
         }
         .menuStyle(.button)
@@ -980,13 +980,13 @@ struct ExerciseNotesHistorySheet: View {
                         Text(note.date.formatted(.dateTime.month(.wide).day().year()))
                             .font(.caption)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveTerracotta)
+                            .foregroundStyle(Color.groveRustText)
                         Text(note.text)
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                     }
                     .padding(.vertical, 4)
-                    .listRowBackground(Color.groveCardBackground)
+                    .listRowBackground(Color.grovePanel)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             onDelete(note)
@@ -997,7 +997,7 @@ struct ExerciseNotesHistorySheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .onChange(of: notes.isEmpty) { _, isEmpty in
                 if isEmpty { dismiss() }
             }
@@ -1108,12 +1108,12 @@ struct SetRowView: View {
             if setLog.isWarmup {
                 Text("W")
                     .font(.headline)
-                    .foregroundStyle(setLog.isCompleted ? Color.groveWarmSand : .secondary.opacity(0.6))
+                    .foregroundStyle(setLog.isCompleted ? Color.groveNeutral : .secondary.opacity(0.6))
                     .frame(width: 24)
             } else {
                 Text("\(setNumber)")
                     .font(.headline)
-                    .foregroundStyle(setLog.isCompleted ? Color.groveSage : .secondary)
+                    .foregroundStyle(setLog.isCompleted ? Color.groveAccent : .secondary)
                     .frame(width: 24)
             }
 
@@ -1132,7 +1132,7 @@ struct SetRowView: View {
                                 Text("-5")
                                     .font(.caption2)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                             }
                             .buttonStyle(.plain)
                             .transition(.opacity.combined(with: .scale(scale: 0.5)))
@@ -1173,7 +1173,7 @@ struct SetRowView: View {
                                 Text("+5")
                                     .font(.caption2)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                             }
                             .buttonStyle(.plain)
                             .transition(.opacity.combined(with: .scale(scale: 0.5)))
@@ -1182,11 +1182,11 @@ struct SetRowView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                     .frame(height: 34)
-                    .background(Color.groveWarmSand.opacity(weightFocused ? 0.25 : 0.15))
+                    .background(Color.groveNeutral.opacity(weightFocused ? 0.25 : 0.15))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8)
-                            .stroke(weightFocused ? Color.groveSage.opacity(0.5) : Color.groveWarmSand.opacity(0.4), lineWidth: 1)
+                            .stroke(weightFocused ? Color.groveAccent.opacity(0.5) : Color.groveNeutral.opacity(0.4), lineWidth: 1)
                     )
                 }
                 .frame(maxWidth: .infinity)
@@ -1206,7 +1206,7 @@ struct SetRowView: View {
                             Text("-1")
                                 .font(.caption2)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                         }
                         .buttonStyle(.plain)
                         .transition(.opacity.combined(with: .scale(scale: 0.5)))
@@ -1230,7 +1230,7 @@ struct SetRowView: View {
                             Text("+1")
                                 .font(.caption2)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                         }
                         .buttonStyle(.plain)
                         .transition(.opacity.combined(with: .scale(scale: 0.5)))
@@ -1239,11 +1239,11 @@ struct SetRowView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
                 .frame(height: 34)
-                .background(Color.groveWarmSand.opacity(repsFocused ? 0.25 : 0.15))
+                .background(Color.groveNeutral.opacity(repsFocused ? 0.25 : 0.15))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(repsFocused ? Color.groveSage.opacity(0.5) : Color.groveWarmSand.opacity(0.4), lineWidth: 1)
+                        .stroke(repsFocused ? Color.groveAccent.opacity(0.5) : Color.groveNeutral.opacity(0.4), lineWidth: 1)
                 )
             }
             .frame(maxWidth: .infinity)
@@ -1254,7 +1254,7 @@ struct SetRowView: View {
             } label: {
                 Image(systemName: setLog.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(setLog.isCompleted ? Color.groveSage : .secondary)
+                    .foregroundStyle(setLog.isCompleted ? Color.groveAccent : .secondary)
             }
             .buttonStyle(.plain)
 
@@ -1271,7 +1271,7 @@ struct SetRowView: View {
                 if hasChange {
                     Image(systemName: overallImproved ? "arrow.up.right" : "arrow.down.right")
                         .font(.caption2)
-                        .foregroundStyle(overallImproved ? Color.groveSage : Color.groveMutedRust)
+                        .foregroundStyle(overallImproved ? Color.groveAccent : Color.groveRustText)
 
                     if weightDelta != 0 {
                         let sign = weightDelta > 0 ? "+" : ""
@@ -1281,7 +1281,7 @@ struct SetRowView: View {
                         Text("\(weightStr) lbs")
                             .font(.caption2)
                             .fontWeight(.medium)
-                            .foregroundStyle(weightDelta > 0 ? Color.groveSage : Color.groveMutedRust)
+                            .foregroundStyle(weightDelta > 0 ? Color.groveAccent : Color.groveRustText)
                     }
 
                     if weightDelta != 0 && repsDelta != 0 {
@@ -1295,7 +1295,7 @@ struct SetRowView: View {
                         Text("\(sign)\(repsDelta) reps")
                             .font(.caption2)
                             .fontWeight(.medium)
-                            .foregroundStyle(repsDelta > 0 ? Color.groveSage : Color.groveMutedRust)
+                            .foregroundStyle(repsDelta > 0 ? Color.groveAccent : Color.groveRustText)
                     }
                 } else {
                     Image(systemName: "equal")
@@ -1324,7 +1324,7 @@ struct SetRowView: View {
                         }
                         Text(nudgeHint)
                             .font(.caption2)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
                 Spacer()
@@ -1335,14 +1335,15 @@ struct SetRowView: View {
         .padding(.vertical, 10)
         .background(
             setLog.isWarmup
-                ? Color.groveWarmSand.opacity(setLog.isCompleted ? 0.15 : 0.08)
-                : (setLog.isCompleted ? Color.groveSage.opacity(0.1) : Color.groveCardBackground)
+                ? Color.groveNeutral.opacity(setLog.isCompleted ? 0.15 : 0.08)
+                : (setLog.isCompleted ? Color.groveAccent.opacity(0.14) : Color.clear)
         )
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
             setLog.isWarmup
                 ? RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.groveWarmSand.opacity(0.3), lineWidth: 1)
+                    .stroke(Color.groveNeutral.opacity(0.3), lineWidth: 1)
                 : nil
         )
         .contextMenu {
@@ -1531,11 +1532,11 @@ struct UndoToastView: View {
         HStack(spacing: 16) {
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Button("Undo", action: onUndo)
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
@@ -1564,11 +1565,11 @@ struct PlateauBannerView: View {
             Label("Plateau — no progress in 3 sessions", systemImage: "chart.line.flattrend.xyaxis")
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.groveTerracotta)
+                .foregroundStyle(Color.groveRustText)
 
             Text("A lighter week at about 90% lets you recover and often breaks the stall.")
                 .font(.caption)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 12) {
@@ -1579,24 +1580,25 @@ struct PlateauBannerView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(Color.groveSage)
+                        .background(Color.groveFill)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
 
                 Button("Not now", action: onDismiss)
                     .font(.subheadline)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color.groveTerracotta.opacity(0.08))
+        .background(Color.groveSky.opacity(0.08))
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.groveTerracotta.opacity(0.25), lineWidth: 1)
+                .stroke(Color.groveSky.opacity(0.25), lineWidth: 1)
         )
     }
 }
@@ -1622,7 +1624,7 @@ struct RestTimerRowView: View {
 
                     Text(formatTime(remaining))
                         .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                         .lineLimit(1)
@@ -1638,7 +1640,7 @@ struct RestTimerRowView: View {
                         Text("Skip")
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveMutedRust)
+                            .foregroundStyle(Color.groveRustText)
                     }
                     .buttonStyle(.plain)
                 }
@@ -1646,22 +1648,23 @@ struct RestTimerRowView: View {
                 // Remaining rest
                 GeometryReader { geo in
                     Capsule()
-                        .fill(Color.groveSage)
+                        .fill(Color.groveFill)
                         .frame(width: geo.size.width * fraction(remaining))
                         .animation(.linear(duration: 1), value: remaining)
                 }
                 .frame(height: 3)
-                .background(Color.groveSage.opacity(0.15))
+                .background(Color.groveAccent.opacity(0.15))
                 .clipShape(Capsule())
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color.groveSage.opacity(0.08))
+        .background(Color.groveAccent.opacity(0.08))
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.groveSage.opacity(0.3), lineWidth: 1)
+                .stroke(Color.groveAccent.opacity(0.3), lineWidth: 1)
         )
     }
 
@@ -1684,7 +1687,7 @@ struct RestTimerRowView: View {
         } label: {
             Image(systemName: "timer")
                 .font(.headline)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
@@ -1700,11 +1703,11 @@ struct RestTimerRowView: View {
                 .fontWeight(.semibold)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(Color.groveWarmSand.opacity(0.2))
+                .background(Color.groveNeutral.opacity(0.2))
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.groveText)
+        .foregroundStyle(Color.groveInk)
     }
 
     private func fraction(_ remaining: Int) -> CGFloat {
@@ -1741,9 +1744,9 @@ struct ExerciseCardRow: View {
 
     private var statusColor: Color {
         switch exerciseLog.status {
-        case .completed: return .groveSage
+        case .completed: return .groveAccent
         case .skipped: return .secondary
-        case .inProgress: return .groveTerracotta
+        case .inProgress: return .groveSky
         default: return .secondary
         }
     }
@@ -1767,7 +1770,7 @@ struct ExerciseCardRow: View {
                     Text(exerciseLog.exercise?.name ?? "Exercise")
                         .font(.body)
                         .fontWeight(.medium)
-                        .foregroundStyle(exerciseLog.status == .skipped ? .secondary : Color.groveText)
+                        .foregroundStyle(exerciseLog.status == .skipped ? .secondary : Color.groveInk)
                         .strikethrough(exerciseLog.status == .skipped)
 
                     Text("\(completedSets)/\(exerciseLog.sets.count) sets")
@@ -1780,15 +1783,16 @@ struct ExerciseCardRow: View {
                 if isActive {
                     Image(systemName: "chevron.right")
                         .font(.caption)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
             .padding()
-            .background(isActive ? Color.groveSage.opacity(0.1) : Color.groveCardBackground)
+            .background(isActive ? Color.groveAccent.opacity(0.14) : Color.clear)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(isActive ? Color.groveSage : Color.clear, lineWidth: 2)
+                    .stroke(isActive ? Color.groveAccent : Color.clear, lineWidth: 2)
             )
         }
         .buttonStyle(.plain)
@@ -1818,9 +1822,9 @@ struct ExerciseCardRowDraggable: View {
 
     private var statusColor: Color {
         switch exerciseLog.status {
-        case .completed: return .groveSage
+        case .completed: return .groveAccent
         case .skipped: return .secondary
-        case .inProgress: return .groveTerracotta
+        case .inProgress: return .groveSky
         default: return .secondary
         }
     }
@@ -1837,7 +1841,7 @@ struct ExerciseCardRowDraggable: View {
                 Text(exerciseLog.exercise?.name ?? "Exercise")
                     .font(.body)
                     .fontWeight(.medium)
-                    .foregroundStyle(exerciseLog.status == .skipped ? .secondary : Color.groveText)
+                    .foregroundStyle(exerciseLog.status == .skipped ? .secondary : Color.groveInk)
                     .strikethrough(exerciseLog.status == .skipped)
 
                 Text("\(completedSets)/\(exerciseLog.sets.count) sets")
@@ -1853,11 +1857,12 @@ struct ExerciseCardRowDraggable: View {
                 .foregroundStyle(statusColor)
         }
         .padding()
-        .background(isActive ? Color.groveSage.opacity(0.1) : Color.groveCardBackground)
+        .background(isActive ? Color.groveAccent.opacity(0.14) : Color.clear)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(isActive ? Color.groveSage : Color.clear, lineWidth: 2)
+                .stroke(isActive ? Color.groveAccent : Color.clear, lineWidth: 2)
         )
         .opacity(isDragging ? 0.5 : 1.0)
         .contentShape(Rectangle())
@@ -1953,19 +1958,22 @@ struct AddExerciseToWorkoutView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(exercise.name)
-                                .foregroundStyle(alreadyAdded ? .secondary : Color.groveText)
+                                .foregroundStyle(alreadyAdded ? .secondary : Color.groveInk)
                             Text(exercise.muscleGroup.rawValue)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: alreadyAdded ? "checkmark.circle.fill" : "plus.circle")
-                            .foregroundStyle(alreadyAdded ? .secondary : Color.groveSage)
+                            .foregroundStyle(alreadyAdded ? .secondary : Color.groveAccent)
                     }
                 }
                 .disabled(alreadyAdded)
+                .listRowBackground(Color.grovePanel)
             }
             .searchable(text: $searchText, prompt: "Search exercises")
+            .scrollContentBackground(.hidden)
+            .groveNavigationBackdrop()
             .navigationTitle("Add Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1998,7 +2006,7 @@ struct AddExerciseToWorkoutView: View {
                             showingCreateExercise = true
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Color.groveSage)
+                        .tint(Color.groveAccent)
                     }
                 }
             }
@@ -2054,18 +2062,21 @@ struct ReplaceExerciseView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(exercise.name)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                             Text(exercise.muscleGroup.rawValue)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: "arrow.triangle.2.circlepath")
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
+                .listRowBackground(Color.grovePanel)
             }
             .searchable(text: $searchText, prompt: "Search exercises")
+            .scrollContentBackground(.hidden)
+            .groveNavigationBackdrop()
             .navigationTitle("Replace Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -2101,7 +2112,7 @@ struct ReplaceExerciseView: View {
                             showingCreateExercise = true
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Color.groveSage)
+                        .tint(Color.groveAccent)
                     }
                 }
             }

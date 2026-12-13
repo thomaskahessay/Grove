@@ -41,41 +41,46 @@ struct AddExerciseView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Exercise name", text: $name)
+                Group {
+                    Section {
+                        TextField("Exercise name", text: $name)
 
-                    Picker("Muscle Group", selection: $muscleGroup) {
-                        ForEach(MuscleGroup.allCases, id: \.self) { group in
-                            Text(group.rawValue).tag(group)
+                        Picker("Muscle Group", selection: $muscleGroup) {
+                            ForEach(MuscleGroup.allCases, id: \.self) { group in
+                                Text(group.rawValue).tag(group)
+                            }
+                        }
+
+                        TextField("Subgroup (optional)", text: $muscleSubgroup)
+
+                        Toggle("Bodyweight exercise", isOn: $isBodyweight)
+
+                        Toggle("Compound lift", isOn: $isCompound)
+                    } header: {
+                        Text("Exercise Details")
+                    } footer: {
+                        if isDuplicate {
+                            Text("An exercise named \"\(trimmedName)\" already exists.")
+                                .foregroundStyle(Color.groveMutedRust)
+                        } else {
+                            Text("Bodyweight exercises track reps only by default, with options for weighted or assisted variants. Compound lifts are placed first when Grove builds a workout.")
                         }
                     }
 
-                    TextField("Subgroup (optional)", text: $muscleSubgroup)
-
-                    Toggle("Bodyweight exercise", isOn: $isBodyweight)
-
-                    Toggle("Compound lift", isOn: $isCompound)
-                } header: {
-                    Text("Exercise Details")
-                } footer: {
-                    if isDuplicate {
-                        Text("An exercise named \"\(trimmedName)\" already exists.")
-                            .foregroundStyle(Color.groveMutedRust)
-                    } else {
-                        Text("Bodyweight exercises track reps only by default, with options for weighted or assisted variants. Compound lifts are placed first when Grove builds a workout.")
+                    Section {
+                        HStack {
+                            Image(systemName: "info.circle")
+                                .foregroundStyle(Color.groveAccent)
+                            Text("Examples of subgroups: Upper Chest, Long Head, Quads, Obliques")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
-
-                Section {
-                    HStack {
-                        Image(systemName: "info.circle")
-                            .foregroundStyle(Color.groveSage)
-                        Text("Examples of subgroups: Upper Chest, Long Head, Quads, Obliques")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                .listRowBackground(Color.grovePanel)
             }
+            .scrollContentBackground(.hidden)
+            .groveNavigationBackdrop()
             .navigationTitle("Add Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -57,7 +57,7 @@ struct HealthKitConnectView: View {
 
             Image(systemName: "applewatch")
                 .font(.system(size: 48))
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
 
             VStack(spacing: 8) {
                 Text("Apple Watch Workout Found")
@@ -91,7 +91,7 @@ struct HealthKitConnectView: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .background(Color.groveSage)
+                    .background(Color.groveFill)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 .disabled(isConnecting)
@@ -101,7 +101,7 @@ struct HealthKitConnectView: View {
                 } label: {
                     Text("Choose Different")
                         .font(.body)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
             .padding(.horizontal, 24)
@@ -136,7 +136,7 @@ struct HealthKitConnectView: View {
                         Text("Workouts on \(formattedWorkoutDay)")
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                             .textCase(.uppercase)
                             .padding(.horizontal, 20)
                             .padding(.top, 8)
@@ -150,29 +150,29 @@ struct HealthKitConnectView: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: "applewatch")
                                             .font(.body)
-                                            .foregroundStyle(Color.groveSage)
+                                            .foregroundStyle(Color.groveAccent)
                                             .frame(width: 28)
 
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(HealthKitManager.formattedWorkoutType(hkWorkout))
                                                 .font(.subheadline)
                                                 .fontWeight(.medium)
-                                                .foregroundStyle(Color.groveText)
+                                                .foregroundStyle(Color.groveInk)
 
                                             Text(formatDateTime(hkWorkout.startDate))
                                                 .font(.caption)
-                                                .foregroundStyle(Color.groveTextSecondary)
+                                                .foregroundStyle(Color.groveNeutral)
                                         }
 
                                         Spacer()
 
                                         Text(HealthKitManager.formattedDuration(hkWorkout))
                                             .font(.caption)
-                                            .foregroundStyle(Color.groveTextSecondary)
+                                            .foregroundStyle(Color.groveNeutral)
 
                                         Image(systemName: "chevron.right")
                                             .font(.caption2)
-                                            .foregroundStyle(Color.groveWarmSand)
+                                            .foregroundStyle(Color.groveNeutral)
                                     }
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 12)
@@ -184,12 +184,12 @@ struct HealthKitConnectView: View {
                                 }
                             }
                         }
-                        .background(Color.groveCardBackground)
+                        .background(Color.grovePanel)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .padding(.horizontal, 16)
                     }
                 }
-                .background(Color.groveBackground)
+                .background { GroveBackdrop() }
             }
         }
     }
@@ -228,7 +228,7 @@ struct HealthKitConnectView: View {
             }
         }
         .padding(16)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 24)
     }

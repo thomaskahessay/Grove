@@ -26,7 +26,7 @@ struct CanopySoilToggle: View {
             }
         }
         .padding(4)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(Capsule())
     }
 
@@ -40,10 +40,10 @@ struct CanopySoilToggle: View {
                     .font(.caption)
                     .fontWeight(.medium)
             }
-            .foregroundStyle(isSelected ? .white : Color.groveTextSecondary)
+            .foregroundStyle(isSelected ? .white : Color.groveNeutral)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(isSelected ? Color.groveSage : .clear)
+            .background(isSelected ? Color.groveFill : .clear)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -55,8 +55,8 @@ struct CanopySoilToggle: View {
     VStack(spacing: 20) {
         CanopySoilToggle(mode: $mode)
         Text("Current: \(mode.rawValue)")
-            .foregroundStyle(Color.groveText)
+            .foregroundStyle(Color.groveInk)
     }
     .padding()
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }

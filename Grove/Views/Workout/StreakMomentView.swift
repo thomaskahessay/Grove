@@ -39,20 +39,20 @@ struct StreakMomentView: View {
             Text("\(data.streak)-day streak")
                 .font(.title)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             // Stage-up callout
             if data.isStageUp {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles")
-                        .foregroundStyle(Color.groveTerracotta)
+                        .foregroundStyle(Color.groveSky)
                     Text("New: \(data.currentStage.displayName)!")
                         .font(.headline)
-                        .foregroundStyle(Color.groveTerracotta)
+                        .foregroundStyle(Color.groveSky)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 10)
-                .background(Color.groveTerracotta.opacity(0.1))
+                .background(Color.groveSky.opacity(0.1))
                 .clipShape(Capsule())
             }
 
@@ -75,13 +75,13 @@ struct StreakMomentView: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .background(Color.groveSage)
+                    .background(Color.groveFill)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 40)
         }
-        .background(Color.groveBackground)
+        .background { GroveBackdrop() }
     }
 }
 

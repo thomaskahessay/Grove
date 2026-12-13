@@ -100,7 +100,7 @@ private struct SpotlightBorder: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: 16)
-            .strokeBorder(Color.groveSage.opacity(pulseOpacity), lineWidth: 2)
+            .strokeBorder(Color.groveAccent.opacity(pulseOpacity), lineWidth: 2)
             .frame(width: targetFrame.width + 16, height: targetFrame.height + 16)
             .position(x: targetFrame.midX, y: targetFrame.midY)
             .onAppear {

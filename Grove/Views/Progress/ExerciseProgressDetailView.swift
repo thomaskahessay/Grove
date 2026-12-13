@@ -74,7 +74,7 @@ struct ExerciseProgressDetailView: View {
             .padding(.horizontal)
             .padding(.top, 16)
         }
-        .background(Color.groveBackground)
+        .groveNavigationBackdrop()
         .navigationTitle(activeExercise.name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -106,7 +106,7 @@ struct ExerciseProgressDetailView: View {
                     Text(activeExercise.name)
                         .font(.title2)
                         .fontWeight(.bold)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     Text("\(exerciseCount) workouts")
                         .font(.subheadline)
@@ -117,11 +117,11 @@ struct ExerciseProgressDetailView: View {
 
                 Image(systemName: "chevron.down.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
             .padding(16)
             .contentShape(Rectangle())
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.02), radius: 10, y: 3)
         }
         .buttonStyle(.plain)
@@ -137,26 +137,26 @@ struct ExerciseProgressDetailView: View {
 
         return VStack(spacing: 12) {
             HStack(spacing: 24) {
-                FloatingStat(value: formatValue(currentValue), label: "Current", color: Color.groveSage)
+                FloatingStat(value: formatValue(currentValue), label: "Current", color: Color.groveAccent)
 
                 if let change = change, dataPoints.count > 1 {
                     FloatingStat(
                         value: formatChange(change),
                         label: "Change",
-                        color: change >= 0 ? Color.groveSage : Color.groveMutedRust
+                        color: change >= 0 ? Color.groveAccent : Color.groveMutedRust
                     )
                 }
 
-                FloatingStat(value: formatValue(bestValue), label: "Best", color: Color.groveTerracotta)
+                FloatingStat(value: formatValue(bestValue), label: "Best", color: Color.groveSky)
 
                 if !activeExercise.isBodyweight, let weight = highestWeight {
-                    FloatingStat(value: formatWeight(weight), label: "Max", color: Color.groveText)
+                    FloatingStat(value: formatWeight(weight), label: "Max", color: Color.groveInk)
                 }
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
             .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
 
             ExerciseProgressChart(dataPoints: dataPoints, metric: selectedMetric)
@@ -190,10 +190,10 @@ struct ExerciseProgressDetailView: View {
                     Image(systemName: "chevron.down")
                         .font(.caption)
                 }
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
             }
             .frame(maxWidth: .infinity)
 
@@ -219,10 +219,10 @@ struct ExerciseProgressDetailView: View {
                     Image(systemName: "chevron.down")
                         .font(.caption)
                 }
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
             }
             .frame(maxWidth: .infinity)
         }
@@ -234,7 +234,7 @@ struct ExerciseProgressDetailView: View {
         VStack(spacing: 12) {
             Image(systemName: "chart.bar.xaxis")
                 .font(.largeTitle)
-                .foregroundStyle(Color.groveWarmSand)
+                .foregroundStyle(Color.groveNeutral)
             Text("No data in this time range")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -260,7 +260,7 @@ struct ExerciseProgressDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Recent Workouts")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             VStack(spacing: 0) {
                 ForEach(Array(workouts.enumerated()), id: \.element.workout.id) { index, item in
@@ -268,13 +268,13 @@ struct ExerciseProgressDetailView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.title3)
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(item.workout.name)
                                     .font(.subheadline)
                                     .fontWeight(.medium)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
 
                                 let completedSets = item.log.sets.filter { $0.isCompleted && !$0.isWarmup }
                                 let maxWeight = completedSets.compactMap { $0.weight }.max()
@@ -286,7 +286,7 @@ struct ExerciseProgressDetailView: View {
                                     }
                                     if setCount > 0 {
                                         Text("·")
-                                        Text("\(setCount) sets")
+                                        Text(Double(setCount).setsLabel)
                                         if let weight = maxWeight {
                                             Text("·")
                                             Text("\(formatWeight(weight)) \(unitLabel)")
@@ -314,7 +314,7 @@ struct ExerciseProgressDetailView: View {
                     }
                 }
             }
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
         }
     }

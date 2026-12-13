@@ -35,7 +35,7 @@ struct FeelRatingPicker: View {
             Text(rating.map(FeelRating.label(for:)) ?? "Tap a leaf to rate")
                 .font(.subheadline)
                 .fontWeight(rating == nil ? .regular : .semibold)
-                .foregroundStyle(rating == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.groveSage))
+                .foregroundStyle(rating == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.groveAccent))
                 .contentTransition(.opacity)
                 .animation(.easeInOut(duration: 0.2), value: rating)
         }
@@ -63,7 +63,7 @@ struct FeelRatingPicker: View {
         } label: {
             Image(systemName: filled ? "leaf.fill" : "leaf")
                 .font(.system(size: leafSize))
-                .foregroundStyle(filled ? Color.groveSage : Color.groveSage.opacity(0.35))
+                .foregroundStyle(filled ? Color.groveAccent : Color.groveAccent.opacity(0.35))
                 .symbolEffect(.bounce, value: value == rating ? bounceCount : 0)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
@@ -76,5 +76,5 @@ struct FeelRatingPicker: View {
     @Previewable @State var rating: Int? = 3
     FeelRatingPicker(rating: $rating)
         .padding()
-        .background(Color.groveBackground)
+        .background { GroveBackdrop() }
 }

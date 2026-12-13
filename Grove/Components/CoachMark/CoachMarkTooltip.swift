@@ -12,11 +12,11 @@ struct CoachMarkTooltip: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(content.title)
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Text(content.description)
                 .font(.subheadline)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
@@ -24,7 +24,7 @@ struct CoachMarkTooltip: View {
                 HStack(spacing: 6) {
                     ForEach(0..<totalSteps, id: \.self) { i in
                         Circle()
-                            .fill(i == stepIndex ? Color.groveSage : Color.groveSage.opacity(0.3))
+                            .fill(i == stepIndex ? Color.groveAccent : Color.groveAccent.opacity(0.3))
                             .frame(width: 6, height: 6)
                     }
                 }
@@ -36,7 +36,7 @@ struct CoachMarkTooltip: View {
                         onSkip()
                     }
                     .font(.subheadline)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                 }
 
                 Button(isLastStep ? "Got It" : "Next") {
@@ -46,17 +46,17 @@ struct CoachMarkTooltip: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color.groveSage)
+                .background(Color.groveFill)
                 .clipShape(Capsule())
             }
         }
         .padding(16)
         // Solid, not material: over the dimmed backdrop a material turns muddy grey
         // and the body text loses most of its contrast.
-        .background(Color.groveCardBackground, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.groveSage.opacity(0.2), lineWidth: 1)
+                .stroke(Color.groveAccent.opacity(0.2), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
     }

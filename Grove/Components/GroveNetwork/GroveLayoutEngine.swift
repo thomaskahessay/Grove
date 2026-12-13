@@ -17,19 +17,17 @@ struct GroveLayout {
 
 struct GroveLayoutEngine {
 
-    /// Minimum spacing between friend plants
-    private static let minSpacing: CGFloat = 58
-    /// Comfortable plant size for friends
-    private static let friendSize: CGFloat = 52
 
-    static func compute(
+    @MainActor static func compute(
         containerSize: CGSize,
         friends: [CKFriendProfile],
         connections: [RootConnection]
     ) -> GroveLayout {
         let viewportWidth = containerSize.width
         let height = containerSize.height
-        let groundY = height * 0.62
+        let groundY = height * 0.64
+        let minSpacing = min(215, max(138, viewportWidth * 0.39))
+        let friendSize = min(minSpacing * 1.10, height * 0.42)
 
         // Sort friends by connection score (highest first → closest to center)
         let sorted = friends.sorted { f1, f2 in
@@ -44,11 +42,11 @@ struct GroveLayoutEngine {
         // Friends alternate left/right with `minSpacing` between each slot
         let friendsWidth = CGFloat(count) * minSpacing
         // Ensure at least the viewport, expand if friends need more room
-        let totalWidth = max(viewportWidth, friendsWidth + minSpacing * 2)
+        let totalWidth = max(viewportWidth, friendsWidth + minSpacing * (count.isMultiple(of: 2) ? 1 : 2))
         let centerX = totalWidth / 2
 
         // User plant — centered, large
-        let userPlantSize: CGFloat = 92
+        let userPlantSize = min(minSpacing * 1.52, height * 0.55)
         // Plant frames are centred, so lift each by the distance from its centre to its base.
         // Each plant stands on the wavy ground line at its own x.
         func surface(_ x: CGFloat) -> CGFloat {
@@ -96,7 +94,9 @@ struct GroveLayoutEngine {
             let x = max(padding, min(xPositions[index], totalWidth - padding))
 
             let distFromCenter = abs(x - centerX) / max(totalWidth / 2, 1)
-            let y = surface(x) - plantSize * (GrovePlantSlot.baseFraction - 0.5)
+            let distant = (index / 2).isMultiple(of: 2)
+            let size = friendSize * (distant ? 0.86 : 1)
+            let y = surface(x) - (distant ? height * 0.044 : 0) - size * (GrovePlantSlot.baseFraction - 0.5)
 
             // Farther friends slightly dimmer
             let opacity = 1.0 - distFromCenter * 0.12
@@ -104,7 +104,7 @@ struct GroveLayoutEngine {
             friendSlots.append(GroveSlot(
                 id: friend.id,
                 center: CGPoint(x: x, y: y),
-                plantSize: plantSize,
+                plantSize: size,
                 zIndex: Double(count - index),
                 opacity: opacity
             ))

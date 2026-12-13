@@ -95,12 +95,14 @@ struct WeeklyPlanView: View {
                             }
                         }
                     }
+                    .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 20))
+                    .padding(.horizontal, 12)
                     .padding(.top, 8)
 
                     Spacer(minLength: 40)
                 }
             }
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("Plan My Week")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -131,14 +133,14 @@ struct WeeklyPlanView: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.headline)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
 
             Spacer()
 
             Text(weekLabel)
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Spacer()
 
@@ -149,7 +151,7 @@ struct WeeklyPlanView: View {
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.headline)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
         }
     }
@@ -205,7 +207,7 @@ struct WeekDayRow: View {
         guard isPast else { return nil }
         switch plan.status {
         case .incomplete: return "exclamationmark.circle.fill"
-        case .rest: return "moon.fill"
+        case .rest: return "moon"
         default: return nil
         }
     }
@@ -213,10 +215,10 @@ struct WeekDayRow: View {
     private var statusColor: Color {
         guard let plan = plan else { return .clear }
         switch plan.status {
-        case .completed: return Color.groveSage
+        case .completed: return Color.groveAccent
         case .incomplete: return Color.groveMutedRust
-        case .rest: return Color.groveWarmSand
-        case .planned: return Color.groveTerracotta.opacity(0.6)
+        case .rest: return Color.groveNeutral
+        case .planned: return Color.groveSky.opacity(0.6)
         }
     }
 
@@ -227,12 +229,12 @@ struct WeekDayRow: View {
                 Text(dayName.uppercased())
                     .font(.caption2)
                     .fontWeight(.medium)
-                    .foregroundStyle(isToday ? Color.groveSage : .secondary)
+                    .foregroundStyle(isToday ? Color.groveAccent : .secondary)
 
                 Text(dayNumber)
                     .font(.title3)
                     .fontWeight(isToday ? .bold : .medium)
-                    .foregroundStyle(isToday ? Color.groveSage : Color.groveText)
+                    .foregroundStyle(isToday ? Color.groveAccent : Color.groveInk)
             }
             .frame(width: 44)
 
@@ -241,11 +243,11 @@ struct WeekDayRow: View {
                 Text("Today")
                     .font(.caption2)
                     .fontWeight(.bold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.groveAccent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Color.groveSage)
-                    .clipShape(Capsule())
+                    .background(Color.groveAccent.opacity(0.10), in: Capsule())
+                    .overlay { Capsule().strokeBorder(Color.groveAccent.opacity(0.45)) }
             }
 
             // Plan description
@@ -253,7 +255,7 @@ struct WeekDayRow: View {
                 Text(planDescription)
                     .font(.body)
                     .fontWeight(plan != nil ? .medium : .regular)
-                    .foregroundStyle(plan != nil ? Color.groveText : .secondary)
+                    .foregroundStyle(plan != nil ? Color.groveInk : .secondary)
 
                 if let plan = plan, plan.isRestDay {
                     Text("Recovery day")

@@ -16,6 +16,7 @@ enum GroveActivity {
 }
 
 struct GrovePlantSlot: View {
+    @Environment(\.colorScheme) private var scheme
     let streak: Int
     let isWilted: Bool
     let wiltedAtStage: PlantStage
@@ -34,64 +35,30 @@ struct GrovePlantSlot: View {
     var body: some View {
         // The slot's frame is just the plant, so the layout can stand its base on the
         // strip's ground line; the name hangs below in the soil.
-        StreakPlantView(
-            streak: streak,
-            isWilted: isWilted,
-            wiltedAtStage: wiltedAtStage,
-            style: style,
-            size: plantSize,
-            showLabel: false,
-            showsGround: false,
-            trainedToday: activity == .today
-        )
+        let stage = isWilted ? wiltedAtStage : PlantStage.from(streak: streak)
+        let height = plantSize * (0.42 + Double(stage.rawValue) * 0.046)
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(.black.opacity(0.32))
+                .frame(width: height * 0.7, height: 7)
+                .blur(radius: 3)
+            GroveSpecimen(stage: stage)
+                .frame(width: plantSize, height: height)
+                .scaleEffect(x: style.seed.isMultiple(of: 2) ? 1 : -1, y: 1)
+                .saturation(isWilted ? 0.1 : 1)
+                .brightness(scheme == .dark ? -0.16 : 0)
+                .shadow(color: activity == .today ? .yellow.opacity(0.65) : .clear, radius: 6)
+        }
+        .frame(width: plantSize, height: plantSize, alignment: .bottom)
+        .offset(y: -plantSize * (1 - Self.baseFraction))
         // Quiet plants fade (the plant's own art handles wilting).
         .saturation(activity == .quiet ? 0.35 : 1)
-        .opacity(activity == .quiet ? 0.6 : 1)
-        .overlay(alignment: .top) {
-            VStack(spacing: 0) {
-                Text(label)
-                    .font(.system(size: isUser ? 11 : 9, weight: isUser ? .semibold : .medium))
-                    .foregroundStyle(isUser ? Color.groveText : Color.groveTextSecondary)
-                    .lineLimit(1)
-
-                if let week {
-                    goalDots(week)
-                        .padding(.top, 2)
-                }
-            }
-            .fixedSize()
-            .offset(y: plantSize * GrovePlantSlot.baseFraction + 3)
-        }
+        .opacity(activity == .quiet ? 0.85 : 1)
         .contentShape(Rectangle())
         .onTapGesture { onTap() }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
-    }
-
-    /// One dot per day of their weekly goal, filled as they train. Days beyond the goal
-    /// add terracotta dots (up to seven in all), so "3-day goal plus 2 extra" doesn't read
-    /// as a 5-day goal. Without a shared goal, just a dot per workout.
-    private func goalDots(_ week: GroveWeekProgress) -> some View {
-        let total = min(max(week.target ?? 0, week.trained), 7)
-        let size: CGFloat = isUser ? 5 : 4
-        return HStack(spacing: isUser ? 2.5 : 2) {
-            ForEach(0..<total, id: \.self) { index in
-                if index < week.trained {
-                    let isExtra = week.target.map { index >= $0 } ?? false
-                    Circle()
-                        .fill(isExtra
-                              ? Color.groveTerracotta
-                              : (week.reachedGoal ? Color.groveSage : Color.groveSage.opacity(0.8)))
-                        .frame(width: size, height: size)
-                } else {
-                    Circle()
-                        .strokeBorder(Color.groveTextSecondary.opacity(0.35), lineWidth: 0.8)
-                        .frame(width: size, height: size)
-                }
-            }
-        }
-        .frame(height: size)
     }
 
     private var accessibilityText: String {

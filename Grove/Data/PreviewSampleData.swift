@@ -10,8 +10,8 @@ struct PreviewSampleData {
         let container = try! ModelContainer(
             for: User.self, Exercise.self, Workout.self, ExerciseLog.self,
                  SetLog.self, WorkoutTemplate.self, WorkoutPlan.self, Achievement.self,
-                 PersonalRecord.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+                 PersonalRecord.self, CreatineLog.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
 
         let context = container.mainContext

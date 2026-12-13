@@ -72,12 +72,10 @@ struct WorkoutCreationView: View {
                     if !selectedExercises.isEmpty {
                         defaultsSection
                     }
-
-                    Spacer(minLength: 100)
                 }
                 .padding()
             }
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("New Workout")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -113,10 +111,12 @@ struct WorkoutCreationView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Workout Name")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             TextField("e.g., Push Day, Leg Day", text: $workoutName)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(14)
+                .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -124,7 +124,7 @@ struct WorkoutCreationView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Your Templates")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
@@ -147,7 +147,7 @@ struct WorkoutCreationView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Category")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             LazyVGrid(columns: [
                 GridItem(.flexible()),
@@ -188,7 +188,7 @@ struct WorkoutCreationView: View {
             HStack {
                 Text("Suggested")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Spacer()
 
@@ -198,7 +198,7 @@ struct WorkoutCreationView: View {
                     Label("Refresh", systemImage: "arrow.clockwise")
                         .font(.subheadline)
                 }
-                .tint(.groveSage)
+                .tint(.groveAccent)
             }
 
             Text("Tap to add")
@@ -224,7 +224,7 @@ struct WorkoutCreationView: View {
             HStack {
                 Text("Exercises")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Spacer()
 
@@ -234,7 +234,7 @@ struct WorkoutCreationView: View {
                     Label("Add", systemImage: "plus")
                         .font(.subheadline)
                 }
-                .tint(.groveSage)
+                .tint(.groveAccent)
             }
 
             if selectedExercises.isEmpty {
@@ -249,7 +249,7 @@ struct WorkoutCreationView: View {
         VStack(spacing: 12) {
             Image(systemName: "dumbbell")
                 .font(.largeTitle)
-                .foregroundStyle(Color.groveWarmSand)
+                .foregroundStyle(Color.groveAccent)
 
             Text("No exercises added yet")
                 .font(.subheadline)
@@ -265,48 +265,19 @@ struct WorkoutCreationView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
         .padding(.vertical, 32)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     private var exerciseList: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(selectedExercises.enumerated()), id: \.element.id) { index, exercise in
-                SelectedExerciseRow(
-                    exercise: exercise,
-                    index: index + 1,
-                    onRemove: {
-                        withAnimation {
-                            selectedExercises.removeAll { $0.id == exercise.id }
-                        }
-                    },
-                    onMoveUp: index > 0 ? {
-                        withAnimation {
-                            selectedExercises.swapAt(index, index - 1)
-                        }
-                    } : nil,
-                    onMoveDown: index < selectedExercises.count - 1 ? {
-                        withAnimation {
-                            selectedExercises.swapAt(index, index + 1)
-                        }
-                    } : nil
-                )
-
-                if index < selectedExercises.count - 1 {
-                    Divider()
-                        .padding(.leading, 44)
-                }
-            }
-        }
-        .background(Color.groveCardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        ReorderableExerciseList(exercises: $selectedExercises, dividerInset: 44)
     }
 
     private var defaultsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Default Sets & Reps")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -326,7 +297,7 @@ struct WorkoutCreationView: View {
                 .frame(maxWidth: .infinity)
             }
             .padding()
-            .background(Color.groveCardBackground)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
@@ -342,8 +313,10 @@ struct WorkoutCreationView: View {
             .buttonStyle(.primary)
             .disabled(selectedExercises.isEmpty)
         }
-        .padding()
-        .background(.ultraThinMaterial)
+        .padding(10)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+        .padding(.horizontal)
+        .padding(.bottom, 6)
     }
 
     // MARK: - Actions
@@ -442,12 +415,12 @@ struct CategoryButton: View {
             }
             .frame(maxWidth: .infinity, minHeight: 70)
             .padding(.vertical, 12)
-            .background(isSelected ? Color.groveSage : Color.groveCardBackground)
-            .foregroundStyle(isSelected ? .white : Color.groveText)
+            .background(isSelected ? Color.groveAccent : Color.grovePanel)
+            .foregroundStyle(isSelected ? Color.groveCanvas : Color.groveInk)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.groveSage : Color.groveWarmSand.opacity(0.5), lineWidth: 1)
+                    .stroke(isSelected ? Color.groveAccent : Color.groveAccent.opacity(0.14), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -479,7 +452,7 @@ struct SuggestedExerciseCard: View {
                 Text(exercise.name)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
@@ -492,11 +465,11 @@ struct SuggestedExerciseCard: View {
             }
             .frame(width: 120, height: 70, alignment: .topLeading)
             .padding(12)
-            .background(Color.groveCardBackground)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color.groveWarmSand.opacity(0.5), lineWidth: 1)
+                    .stroke(Color.groveAccent.opacity(0.14), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -515,42 +488,28 @@ struct SelectedExerciseRow: View {
             // Index number
             Text("\(index)")
                 .font(.headline)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveAccent)
                 .frame(width: 28)
 
             // Exercise info
             VStack(alignment: .leading, spacing: 2) {
                 Text(exercise.name)
                     .font(.body)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Text(exercise.muscleGroup.rawValue)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            // Dragging isn't available to VoiceOver, so the moves are offered as actions here.
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(index). \(exercise.name), \(exercise.muscleGroup.rawValue)")
+            .accessibilityActions {
+                if let onMoveUp { Button("Move up", action: onMoveUp) }
+                if let onMoveDown { Button("Move down", action: onMoveDown) }
+            }
 
             Spacer()
-
-            // Reorder buttons
-            HStack(spacing: 4) {
-                if let moveUp = onMoveUp {
-                    Button(action: moveUp) {
-                        Image(systemName: "chevron.up")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if let moveDown = onMoveDown {
-                    Button(action: moveDown) {
-                        Image(systemName: "chevron.down")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
 
             // Remove button
             Button(action: onRemove) {
@@ -558,6 +517,13 @@ struct SelectedExerciseRow: View {
                     .foregroundStyle(Color.groveMutedRust.opacity(0.7))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Remove \(exercise.name)")
+
+            // Drag handle (long-press anywhere on the row to drag)
+            Image(systemName: "line.3.horizontal")
+                .font(.subheadline)
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -574,7 +540,7 @@ struct TemplateButton: View {
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: "doc.text.fill")
                     .font(.title2)
-                    .foregroundStyle(isSelected ? .white : Color.groveTerracotta)
+                    .foregroundStyle(isSelected ? Color.groveCanvas : Color.groveAccent)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(template.name)
@@ -583,19 +549,19 @@ struct TemplateButton: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
 
-                    Text("\(template.exerciseIDs.count) exercises")
+                    Text("^[\(template.exerciseIDs.count) exercise](inflect: true)")
                         .font(.caption)
-                        .foregroundStyle(isSelected ? .white.opacity(0.7) : .secondary)
+                        .foregroundStyle(isSelected ? Color.groveCanvas.opacity(0.85) : .secondary)
                 }
             }
             .frame(width: 110, height: 90, alignment: .topLeading)
             .padding(12)
-            .background(isSelected ? Color.groveTerracotta : Color.groveCardBackground)
-            .foregroundStyle(isSelected ? .white : Color.groveText)
+            .background(isSelected ? Color.groveAccent : Color.grovePanel)
+            .foregroundStyle(isSelected ? Color.groveCanvas : Color.groveInk)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.groveTerracotta : Color.groveWarmSand.opacity(0.5), lineWidth: 1)
+                    .stroke(isSelected ? Color.groveAccent : Color.groveAccent.opacity(0.14), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

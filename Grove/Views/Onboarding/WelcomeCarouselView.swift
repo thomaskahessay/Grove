@@ -13,14 +13,14 @@ struct WelcomeCarouselView: View {
             nil,
             "Easy Workout Logging",
             "Track your sets, reps, and weight with a clean, intuitive interface",
-            .groveSage
+            .groveAccent
         ),
         (
             "bolt.fill",
             "arrow.triangle.2.circlepath",
             "Smart & Automatic",
             "Auto-fill from previous workouts and detect new personal records",
-            .groveTerracotta
+            .groveSky
         ),
         (
             "leaf.fill",
@@ -43,7 +43,7 @@ struct WelcomeCarouselView: View {
                         Text("Skip")
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
                     .transition(.opacity)
                 }
@@ -67,7 +67,7 @@ struct WelcomeCarouselView: View {
                 HStack(spacing: 8) {
                     ForEach(0..<slides.count, id: \.self) { index in
                         Capsule()
-                            .fill(index == currentPage ? slides[currentPage].accentColor : Color.groveSage.opacity(0.2))
+                            .fill(index == currentPage ? slides[currentPage].accentColor : Color.groveAccent.opacity(0.2))
                             .frame(width: index == currentPage ? 24 : 8, height: 8)
                             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: currentPage)
                     }
@@ -98,13 +98,13 @@ struct WelcomeCarouselView: View {
                     .frame(height: 54)
                     .background(
                         LinearGradient(
-                            colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                            colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+                    .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
                 }
                 .animation(.easeInOut(duration: 0.2), value: currentPage)
             }
@@ -114,7 +114,7 @@ struct WelcomeCarouselView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Only the background goes edge to edge; the Skip button must stay below the status bar.
-        .background(Color.groveBackground.ignoresSafeArea())
+        .background(OnboardingBackdrop())
         .onAppear {
             withAnimation(.easeOut(duration: 0.6)) {
                 appeared = true
@@ -167,11 +167,11 @@ struct WelcomeCarouselView: View {
                 Text(slide.title)
                     .font(.title2)
                     .fontWeight(.bold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Text(slide.subtitle)
                     .font(.body)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(2)

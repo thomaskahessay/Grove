@@ -3,106 +3,62 @@ import SwiftUI
 struct InteractionBar: View {
     let summary: InteractionSummary?
     let showSunlight: Bool
-    let onWater: () -> Void
+    @Binding var reaction: InteractionType?
+    let onWater: () async -> Bool
     let onSeed: () -> Void
-    let onSunlight: () -> Void
+    let onSunlight: () async -> Bool
 
-    /// When true, shows counters inline (used in detail view action bar).
-    /// When false, hides counters to keep the feed card clean.
-    var showCounts: Bool = false
-
-    private var waterCount: Int { summary?.waterCount ?? 0 }
-    private var seedCount: Int { summary?.seeds.count ?? 0 }
-    private var sunlightCount: Int { summary?.sunlightCount ?? 0 }
-    private var iWatered: Bool { summary?.iWatered ?? false }
-    private var iSunlit: Bool { summary?.iSunlit ?? false }
+    @State private var pending: InteractionType?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(spacing: 8) {
-            // Interaction counts (only in detail view mode)
-            if showCounts && (waterCount > 0 || seedCount > 0 || sunlightCount > 0) {
-                HStack(spacing: 12) {
-                    if waterCount > 0 {
-                        interactionCount(icon: "drop.fill", count: waterCount, color: .blue)
-                    }
-                    if sunlightCount > 0 {
-                        interactionCount(icon: "sun.max.fill", count: sunlightCount, color: .orange)
-                    }
-                    if seedCount > 0 {
-                        interactionCount(icon: "leaf.fill", count: seedCount, color: .groveSage)
-                    }
-                    Spacer()
-                }
-                .padding(.top, 4)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            action(.water, title: "Water", sent: "Watered", icon: "drop",
+                   complete: summary?.iWatered == true, perform: onWater)
+            Button(action: onSeed) {
+                label("Seed", icon: "leaf", complete: false)
             }
-
-            // Action buttons — only show actions the user hasn't taken yet
-            HStack(spacing: 0) {
-                // Water button — hidden if already watered
-                if !iWatered {
-                    Button {
-                        onWater()
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "drop")
-                                .font(.caption)
-                                .foregroundStyle(Color.groveTextSecondary)
-                            Text("Water")
-                                .font(.caption)
-                                .foregroundStyle(Color.groveTextSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                    }
-                }
-
-                // Seed button — always available (can send multiple seeds)
-                Button {
-                    onSeed()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "leaf")
-                            .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
-                        Text("Seed")
-                            .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                }
-
-                // Sunlight button — hidden if already sunlit or unavailable
-                if showSunlight && !iSunlit {
-                    Button {
-                        onSunlight()
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "sun.max.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                            Text("Sunlight")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                    }
-                }
+            .accessibilityHint("Send an encouraging message to grow this garden")
+            if showSunlight || summary?.iSunlit == true || pending == .sunlight {
+                action(.sunlight, title: "Sunlight", sent: "Sunlit", icon: "sun.max",
+                       complete: summary?.iSunlit == true, perform: onSunlight)
             }
-            .buttonStyle(.plain)
         }
+        .buttonStyle(.plain)
     }
 
-    private func interactionCount(icon: String, count: Int, color: Color) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon)
-                .font(.system(size: 10))
-                .foregroundStyle(color.opacity(0.7))
-            Text("\(count)")
-                .font(.caption2)
-                .fontWeight(.medium)
-                .foregroundStyle(Color.groveTextSecondary)
+    private func action(_ kind: InteractionType, title: String, sent: String, icon: String,
+                        complete: Bool, perform: @escaping () async -> Bool) -> some View {
+        Button {
+            guard pending == nil, !complete else { return }
+            pending = kind
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Task {
+                defer { pending = nil }
+                if await perform() { reaction = kind }
+            }
+        } label: {
+            if pending == kind {
+                SwiftUI.ProgressView().controlSize(.small)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityLabel("Sending \(title)")
+            } else {
+                label(complete ? sent : title, icon: icon, complete: complete)
+            }
         }
+        .disabled(complete || pending != nil)
+    }
+
+    private func label(_ title: String, icon: String, complete: Bool) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: complete ? icon + ".fill" : icon)
+                .foregroundStyle(icon == "sun.max" ? Color.orange : Color.groveAccent)
+            Text(title)
+                .foregroundStyle(complete ? Color.groveNeutral : Color.groveInk)
+        }
+        .font(.subheadline.weight(.medium))
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
     }
 }

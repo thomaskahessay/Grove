@@ -8,33 +8,21 @@ struct SharedWorkoutTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardSceneBackgroundView(
-                interactions: interactions,
-                hasPRs: item.hasPRs,
-                showsSeedWhenEmpty: true
-            )
-            .frame(height: 120)
+            Color.clear.frame(height: 120)
             .overlay(alignment: .topLeading) {
                 Image(systemName: categoryIcon)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                     .frame(width: 26, height: 26)
-                    .background(Color.groveSage.opacity(0.15), in: Circle())
+                    .background(.thinMaterial, in: Circle())
                     .padding(8)
                     .accessibilityHidden(true)
             }
-            .clipShape(UnevenRoundedRectangle(
-                topLeadingRadius: 12,
-                bottomLeadingRadius: 0,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 12
-            ))
-
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.workoutName)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .lineLimit(1)
 
                 Text(item.completedAt.formatted(.dateTime.month(.abbreviated).day().year()))
@@ -64,7 +52,9 @@ struct SharedWorkoutTile: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 8)
         }
-        .background(Color.groveCardBackground)
+        .background {
+            CardSceneBackgroundView(interactions: interactions, reaction: .constant(nil), compact: true)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
@@ -111,7 +101,7 @@ struct AllSharedWorkoutsView: View {
                 .padding()
             }
         }
-        .background(Color.groveBackground.ignoresSafeArea())
+        .groveNavigationBackdrop()
         .navigationTitle("Shared Workouts")
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
@@ -159,7 +149,7 @@ struct SharedWorkoutsGridView: View {
             }
             .padding()
         }
-        .background(Color.groveBackground.ignoresSafeArea())
+        .groveNavigationBackdrop()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selected) { item in

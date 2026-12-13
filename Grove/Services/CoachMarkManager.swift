@@ -109,7 +109,7 @@ class CoachMarkManager {
             StepContent(
                 title: "Today's Workout",
                 description: "Your plan for today lives here. Tap Start Workout to follow it, or pick something else if you'd rather.",
-                tooltipEdge: .bottom
+                tooltipEdge: .top
             )
         case .streakPlant:
             StepContent(
@@ -120,7 +120,7 @@ class CoachMarkManager {
         case .planMyWeek:
             StepContent(
                 title: "Your Week",
-                description: "Each icon is the workout planned that day, and a moon is a rest day. Tap a day to change it, or use Plan My Week.",
+                description: "Each icon is the workout planned that day, and a moon is a rest day. Tap a day to change it, or tap the calendar at the top left to plan your week.",
                 tooltipEdge: .top
             )
         case .progressTab:
@@ -139,7 +139,7 @@ class CoachMarkManager {
             StepContent(
                 title: "You're Ready",
                 description: "That's it! Tap Start Workout whenever you're ready, and log each set as you go.",
-                tooltipEdge: .bottom
+                tooltipEdge: .top
             )
         }
     }

@@ -55,33 +55,9 @@ struct ProfileView: View {
         GridItem(.flexible(), spacing: 12)
     ]
 
-    @State private var screenWidth: CGFloat = 393 // sensible default, updated by GeometryReader
-
-    private var plantStage: PlantStage {
-        guard let user = user else { return .seed }
-        return user.isStreakWilted
-            ? (PlantStage(rawValue: user.wiltedAtStage) ?? .seed)
-            : PlantStage.from(streak: user.currentStreak)
-    }
-
-    /// Small plants sit low in their square canvas, so their hero is shorter and
-    /// bottom-aligned instead of leaving an empty band above them.
-    private var isSmallPlant: Bool {
-        switch plantStage {
-        case .seed, .sprout, .seedling: return true
-        default: return false
-        }
-    }
-
-    /// Big enough that the plant rises behind the cards and its canopy reaches the header.
-    private var backgroundPlantSize: CGFloat {
-        screenWidth * 1.7
-    }
-
-    @State private var screenHeight: CGFloat = 874
-
-    /// The plant's ground sits just above the tab bar, so it grows up behind the page.
-    private var backgroundGroundY: CGFloat { screenHeight - 90 }
+    @State private var viewportWidth: CGFloat = 393
+    private let pageInset: CGFloat = 16
+    private let cardInset: CGFloat = 16
 
     private var completedWorkouts: [Workout] {
         (user?.workouts ?? [])
@@ -103,60 +79,50 @@ struct ProfileView: View {
     private var screen: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 0) {
-                    plantHeroSection
-                        // Part of the scrolling content, so it never floats over the cards below.
-                        .overlay(alignment: .topTrailing) {
-                            settingsButton
-                                .padding(.trailing)
-                                .padding(.top, 4)
-                        }
-
-                    VStack(spacing: 24) {
-                        statsCard
-                            .padding(.top, 16)
-
-                        friendsSection
-
-                        currentProgramCard
-
-                        workoutHeatmapSection
-
-                        achievementShelf
-
-                        sharedWorkoutsSection
-                    }
-                    .padding(.horizontal)
-                    .padding(.bottom, 32)
+                VStack(spacing: 12) {
+                    Color.clear
+                        .aspectRatio(MeadowScene.heroRatio, contentMode: .fit)
+                        .padding(.horizontal, -pageInset)
+                        .padding(.bottom, -44)
+                        .accessibilityHidden(true)
+                    profileHeader
+                    statsCard
+                    friendsSection
+                        .padding(cardInset)
+                        .meadowPanel(radius: 16)
+                    workoutHeatmapSection
+                        .padding(cardInset)
+                        .meadowPanel(radius: 16)
+                    achievementShelf
+                        .padding(cardInset)
+                        .meadowPanel(radius: 16)
+                    currentProgramCard
+                    sharedWorkoutsSection
+                }
+                .padding(.horizontal, pageInset)
+                .padding(.bottom, 32)
+                .background {
+                    MeadowScene(stage: user?.landscapeStage ?? .seed,
+                                isWilted: user?.isStreakWilted ?? false,
+                                celebrating: user?.workouts.contains { workout in
+                                    workout.completedAt.map(Calendar.current.isDateInToday) == true
+                                } == true)
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.width
-            } action: { newWidth in
-                screenWidth = newWidth
-            }
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
-            } action: { newHeight in
-                screenHeight = newHeight
-            }
-            // The plant stays put behind the page, faded, while the content scrolls over it.
-            .background(alignment: .top) { backgroundPlant }
-            .background(Color.groveBackground.ignoresSafeArea())
-            .overlay(alignment: .top) {
-                LinearGradient(
-                    colors: [
-                        Color.groveBackground,
-                        Color.groveBackground.opacity(0.8),
-                        Color.groveBackground.opacity(0.4),
-                        .clear
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 100)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
+            .environment(\.landscapePalette, .meadow(user?.landscapeStage ?? .seed))
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
+            .navigationTitle("You")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        SettingsView()
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
             }
             .task {
                 await socialService.fetchMySharedWorkouts()
@@ -169,7 +135,6 @@ struct ProfileView: View {
             .navigationDestination(item: $selectedFriendID) { userID in
                 FriendProfileView(userID: userID)
             }
-            .toolbar(.hidden, for: .navigationBar)
         }
         .expandedPhoto($expandedPhoto, name: user?.displayName ?? "")
         .photosPicker(isPresented: $showingPhotoPicker, selection: $photoItem, matching: .images)
@@ -217,76 +182,26 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - Plant Hero Section
+    // MARK: - Profile Header
 
-    private var settingsButton: some View {
-        NavigationLink {
-            SettingsView()
-        } label: {
-            Image(systemName: "gearshape.fill")
-                .font(.title3)
-                .foregroundStyle(Color.groveSage)
-                .padding(10)
-                .background(.ultraThinMaterial, in: Circle())
-        }
-        .accessibilityLabel("Settings")
-    }
-
-    /// A still, faded copy of the plant behind the whole page.
-    @ViewBuilder
-    private var backgroundPlant: some View {
-        if let user = user {
-            let size = backgroundPlantSize
-            StreakPlantView(
-                streak: user.currentStreak,
-                isWilted: user.isStreakWilted,
-                wiltedAtStage: PlantStage(rawValue: user.wiltedAtStage) ?? .seed,
-                style: user.plantStyle,
-                size: size,
-                showLabel: false,
-                isAnimated: false
-            )
-            // The renderer's ground line sits at ~86% of the canvas.
-            .offset(y: backgroundGroundY - size * 0.86)
-            .frame(width: screenWidth, height: screenHeight, alignment: .top)
-            .clipped()
-            .opacity(0.22)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-
-    /// Photo, name and stage, sitting on the background plant's ground.
-    private var plantHeroSection: some View {
-        VStack(spacing: 8) {
-            if let user = user {
-                // Leaves room for the plant above the photo.
-                Spacer().frame(height: 60)
-
+    private var profileHeader: some View {
+        VStack(spacing: 6) {
+            if let user {
                 profilePhotoWithGlassRing
 
-                Text(user.displayName ?? "Grove User")
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .foregroundStyle(Color.groveText)
-
-                HStack(spacing: 6) {
-                    Text("Member since \(memberSinceText(user.createdAt))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-
-                    Text("\u{00B7}")
-                        .foregroundStyle(.secondary)
-
-                    Text(plantStage.displayName)
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveSage)
+                VStack(spacing: 4) {
+                    Text(user.displayName ?? "Grove User")
+                        .font(.title2.weight(.semibold))
+                    Text("Member since \(memberSinceText(user.createdAt)) · \(user.landscapeStage.displayName)")
+                        .font(.subheadline)
                 }
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.9), radius: 3, y: 1)
             }
         }
         .frame(maxWidth: .infinity)
+        .padding(.bottom, 4)
     }
 
     private var profilePhotoWithGlassRing: some View {
@@ -315,7 +230,7 @@ struct ProfileView: View {
                     .frame(width: 90, height: 90)
                     .overlay {
                         Circle()
-                            .fill(Color.groveSage.opacity(0.1))
+                            .fill(Color.groveCanvas.opacity(0.52))
                             .frame(width: 80, height: 80)
                             .overlay {
                                 if let user = user,
@@ -330,15 +245,15 @@ struct ProfileView: View {
                                     Text(initials(for: user))
                                         .font(.title2)
                                         .fontWeight(.semibold)
-                                        .foregroundStyle(Color.groveSage)
+                                        .foregroundStyle(Color.groveAccent)
                                 }
                             }
                             .clipShape(Circle())
                     }
-                    .shadow(color: .black.opacity(0.2), radius: 8, y: 2)
+                    .shadow(color: .black.opacity(0.08), radius: 4, y: 1)
 
                 Circle()
-                    .fill(Color.groveSage)
+                    .fill(Color.groveFill)
                     .frame(width: 24, height: 24)
                     .overlay {
                         Image(systemName: "camera.fill")
@@ -360,7 +275,7 @@ struct ProfileView: View {
                 AllWorkoutsView(workouts: completedWorkouts)
                     .navigationTitle("Workouts")
             } label: {
-                statColumn(icon: "dumbbell.fill", value: "\(completedWorkouts.count)", label: "Workouts", isLink: true)
+                statColumn(value: "\(completedWorkouts.count)", label: "Workouts", isLink: true)
             }
             .buttonStyle(.plain)
             statDivider
@@ -368,41 +283,36 @@ struct ProfileView: View {
                 NavigationLink {
                     StreakDetailView(user: user)
                 } label: {
-                    statColumn(icon: "flame.fill", value: "\(user.currentStreak)", label: "Streak", isLink: true)
+                    statColumn(value: "\(user.currentStreak)", label: "Streak", isLink: true)
                 }
                 .buttonStyle(.plain)
             } else {
-                statColumn(icon: "flame.fill", value: "0", label: "Streak")
+                statColumn(value: "0", label: "Streak")
             }
             statDivider
             NavigationLink {
                 PersonalRecordsView()
             } label: {
-                statColumn(icon: "trophy.fill", value: "\(prExerciseCount)", label: "PRs", isLink: true)
+                statColumn(value: "\(prExerciseCount)", label: "PRs", isLink: true)
             }
             .buttonStyle(.plain)
             statDivider
             statColumn(
-                icon: "person.2.fill",
                 value: groveCountIsKnown ? "\(socialService.friends.count)" : "–",
                 label: "Grove"
             )
         }
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+        .meadowPanel(radius: 16)
     }
 
-    private func statColumn(icon: String, value: String, label: String, isLink: Bool = false) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.caption)
-                .foregroundStyle(Color.groveSage)
+    private func statColumn(value: String, label: String, isLink: Bool = false) -> some View {
+        VStack(spacing: 4) {
             Text(value)
-                .font(.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(Color.groveText)
+                .font(.title2.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.groveInk)
             HStack(spacing: 2) {
                 Text(label)
                 if isLink {
@@ -410,8 +320,8 @@ struct ProfileView: View {
                         .font(.system(size: 7, weight: .bold))
                 }
             }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            .font(.caption)
+            .foregroundStyle(Color.meadowSecondary)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -419,7 +329,7 @@ struct ProfileView: View {
 
     private var statDivider: some View {
         Rectangle()
-            .fill(Color.groveText.opacity(0.1))
+            .fill(Color.groveInk.opacity(0.1))
             .frame(width: 1, height: 40)
     }
 
@@ -429,34 +339,31 @@ struct ProfileView: View {
     private var friendsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "leaf.fill")
-                    .font(.caption)
-                    .foregroundStyle(Color.groveSage)
                 Text("Your grove")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Spacer()
                 if groveCountIsKnown && !socialService.friends.isEmpty {
                     Text(socialService.friends.count == 1 ? "1 person" : "\(socialService.friends.count) people")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.meadowSecondary)
                 }
             }
 
             if !socialService.iCloudAvailable {
                 Text("Sign in to iCloud in Settings to see your grove.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.meadowSecondary)
             } else if !socialService.friendsLoaded {
                 // Still loading — show placeholder to avoid flashing the empty state
                 HStack(spacing: 14) {
                     ForEach(0..<3, id: \.self) { _ in
                         VStack(spacing: 6) {
                             Circle()
-                                .fill(Color.groveWarmSand.opacity(0.2))
+                                .fill(Color.groveNeutral.opacity(0.2))
                                 .frame(width: 52, height: 52)
                             RoundedRectangle(cornerRadius: 3)
-                                .fill(Color.groveWarmSand.opacity(0.15))
+                                .fill(Color.groveNeutral.opacity(0.15))
                                 .frame(width: 36, height: 8)
                         }
                         .frame(width: 60)
@@ -466,7 +373,7 @@ struct ProfileView: View {
             } else if socialService.friends.isEmpty {
                 Text("No one else is here yet. Everyone who joins Grove shows up automatically.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.meadowSecondary)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
@@ -488,20 +395,21 @@ struct ProfileView: View {
     private func friendAvatar(_ friend: CKFriendProfile) -> some View {
         VStack(spacing: 6) {
             Circle()
-                .fill(Color.groveSage.opacity(0.12))
-                .frame(width: 52, height: 52)
+                .fill(Color.groveAccent.opacity(0.12))
+                .frame(width: 56, height: 56)
                 .overlay {
                     if let data = friend.profileImageData,
                        let img = UIImage(data: data) {
                         Image(uiImage: img)
                             .resizable()
                             .scaledToFill()
+                            .frame(width: 56, height: 56)
                             .clipShape(Circle())
                     } else {
                         Text(friend.initials)
                             .font(.subheadline)
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -515,17 +423,17 @@ struct ProfileView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 2)
-                        .background(Color.groveTerracotta, in: Capsule())
+                        .background(Color.groveFill, in: Capsule())
                         .offset(x: 4, y: 2)
                     }
                 }
 
             Text(friend.displayName.split(separator: " ").first.map(String.init) ?? friend.displayName)
                 .font(.caption2)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .lineLimit(1)
         }
-        .frame(width: 60)
+        .frame(width: 76)
     }
 
     // MARK: - Workout Heatmap
@@ -585,8 +493,8 @@ struct ProfileView: View {
         // As many weeks as fit at a readable size, then cells stretch to fill the row.
         let cellSpacing: CGFloat = 3
         let dayLabelWidth: CGFloat = 14
-        let available = max(200, screenWidth - 32 - dayLabelWidth - cellSpacing)
-        let weeks = max(8, Int((available + cellSpacing) / (18 + cellSpacing)))
+        let available = max(200, viewportWidth - 2 * (pageInset + cardInset) - dayLabelWidth - cellSpacing)
+        let weeks = max(8, Int((available + cellSpacing) / (16 + cellSpacing)))
         let cellSize = (available - CGFloat(weeks - 1) * cellSpacing) / CGFloat(weeks)
         let grid = heatmapGrid(weeks: weeks)
         let counts = workoutDayCounts
@@ -604,25 +512,22 @@ struct ProfileView: View {
         return VStack(alignment: .leading, spacing: 10) {
             // Header
             HStack(spacing: 6) {
-                Image(systemName: "leaf.fill")
-                    .font(.caption)
-                    .foregroundStyle(Color.groveSage)
                 Text("Activity")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Spacer()
                 HStack(spacing: 3) {
                     Text("Less")
                         .font(.system(size: 8))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.meadowSecondary)
                     ForEach([0.0, 0.4, 0.65, 0.9], id: \.self) { level in
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(level == 0 ? Color.groveWarmSand.opacity(0.25) : Color.groveSage.opacity(level))
+                            .fill(level == 0 ? Color.groveNeutral.opacity(0.25) : Color.groveAccent.opacity(level))
                             .frame(width: 10, height: 10)
                     }
                     Text("More")
                         .font(.system(size: 8))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.meadowSecondary)
                 }
             }
 
@@ -634,7 +539,7 @@ struct ProfileView: View {
                     if let label = monthLabels[i] {
                         Text(label)
                             .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.meadowSecondary)
                             .fixedSize()
                             .frame(width: cellSize, alignment: .leading)
                     } else {
@@ -651,7 +556,7 @@ struct ProfileView: View {
                         if dayIndex == 1 || dayIndex == 3 || dayIndex == 5 {
                             Text(["S","M","T","W","T","F","S"][dayIndex])
                                 .font(.system(size: 8))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.meadowSecondary)
                                 .frame(width: dayLabelWidth, height: cellSize)
                         } else {
                             Color.clear.frame(width: dayLabelWidth, height: cellSize)
@@ -673,12 +578,12 @@ struct ProfileView: View {
                                     .overlay {
                                         if isToday {
                                             RoundedRectangle(cornerRadius: 3)
-                                                .strokeBorder(Color.groveSage, lineWidth: 1.5)
+                                                .strokeBorder(Color.groveAccent, lineWidth: 1.5)
                                         }
                                     }
                             } else {
                                 RoundedRectangle(cornerRadius: 3)
-                                    .fill(Color.groveWarmSand.opacity(0.08))
+                                    .fill(Color.groveNeutral.opacity(0.08))
                                     .frame(width: cellSize, height: cellSize)
                             }
                         }
@@ -689,20 +594,20 @@ struct ProfileView: View {
             // Summary
             Text("\(totalInPeriod) workout\(totalInPeriod == 1 ? "" : "s") in the last \(weeks) weeks")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.meadowSecondary)
         }
     }
 
     private func heatmapCellColor(count: Int) -> Color {
         switch count {
         case 0:
-            return Color.groveWarmSand.opacity(0.25)
+            return Color.groveNeutral.opacity(0.25)
         case 1:
-            return Color.groveSage.opacity(0.4)
+            return Color.groveAccent.opacity(0.4)
         case 2:
-            return Color.groveSage.opacity(0.65)
+            return Color.groveAccent.opacity(0.65)
         default:
-            return Color.groveSage.opacity(0.9)
+            return Color.groveAccent.opacity(0.9)
         }
     }
 
@@ -712,19 +617,16 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 14) {
             // Header
             HStack {
-                Image(systemName: "trophy.fill")
-                    .font(.caption)
-                    .foregroundStyle(Color.groveTerracotta)
                 Text("Achievements")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Spacer()
                 NavigationLink {
                     AchievementsGalleryView()
                 } label: {
                     Text("See All")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
 
@@ -735,7 +637,7 @@ struct ProfileView: View {
             if earnedList.isEmpty {
                 Text("Your first workout earns your first badge.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.meadowSecondary)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 14) {
@@ -744,7 +646,7 @@ struct ProfileView: View {
                                 achievementBadge(progress.type, unlocked: true)
                                 Text(progress.type.rawValue)
                                     .font(.caption2)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
                                     .multilineTextAlignment(.center)
                                     .lineLimit(2)
                                     .frame(width: 64)
@@ -752,6 +654,7 @@ struct ProfileView: View {
                         }
                     }
                     .padding(.horizontal, 2)
+                    .padding(.vertical, 4)
                 }
             }
 
@@ -765,41 +668,59 @@ struct ProfileView: View {
                         HStack {
                             Text("Next: \(next.type.rawValue)")
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                             Spacer()
                             Text("\(next.currentValue)/\(next.targetValue)")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.meadowSecondary)
                         }
                         Text(next.type.description)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.meadowSecondary)
                         SwiftUI.ProgressView(value: next.progressFraction)
-                            .tint(Color.groveSage)
+                            .tint(Color.groveAccent)
                     }
                 }
                 .padding(12)
-                .background(Color.groveWarmSand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.groveNeutral.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             }
 
             // Earned count
             let earned = achievementProgress.filter(\.isUnlocked).count
             Text("\(earned) of \(AchievementType.allCases.count) earned")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.meadowSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 
     private func achievementBadge(_ type: AchievementType, unlocked: Bool) -> some View {
-        ZStack {
-            Circle()
-                .fill(unlocked ? Color.groveSage : Color.groveWarmSand.opacity(0.2))
-                .frame(width: 44, height: 44)
-            Image(systemName: type.icon)
-                .font(.system(size: 17))
-                .foregroundStyle(unlocked ? .white : Color.groveText.opacity(0.35))
+        let metal: Color = switch type {
+        case .prCrusher, .prCollector, .prMachine: Color(hex: "E7BF6A")
+        case .threePeat, .weekWarrior, .fortnight, .ironWill, .legendary, .unstoppable: Color(hex: "C0C5CC")
+        default: Color(hex: "CF9D73")
         }
+        return ZStack {
+            if unlocked {
+                Circle()
+                    .fill(metal)
+                    .overlay {
+                        Circle().fill(LinearGradient(
+                            colors: [.white.opacity(0.65), .clear, .black.opacity(0.2)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ))
+                    }
+                    .overlay { Circle().inset(by: 3).stroke(.white.opacity(0.65), lineWidth: 1) }
+                    .shadow(color: .black.opacity(0.14), radius: 2, y: 2)
+            } else {
+                Circle().fill(Color.groveNeutral.opacity(0.2))
+            }
+            Image(systemName: type.icon)
+                .font(.title3)
+                .foregroundStyle(unlocked ? Color.groveInk.opacity(0.8) : Color.groveInk.opacity(0.4))
+        }
+        .frame(width: unlocked ? 54 : 44, height: unlocked ? 54 : 44)
+        .accessibilityHidden(true)
     }
 
     private func loadAchievementProgress() {
@@ -858,28 +779,28 @@ struct ProfileView: View {
                     HStack(spacing: 14) {
                         Image(systemName: "calendar.badge.clock")
                             .font(.title2)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                             .frame(width: 36)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Current Program")
                                 .font(.headline)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
 
                             Text(programTitle(for: user))
                                 .font(.subheadline)
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
                                 .fixedSize(horizontal: false, vertical: true)
 
                             Text(programSchedule(for: user))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.meadowSecondary)
 
                             // Only the generated plan asked for these.
                             if !isOwnRoutine {
                                 Text("\(user.preferredRepRange.rawValue) \u{00B7} \(user.preferredWorkoutMinutes) min sessions")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.meadowSecondary)
                             }
                         }
 
@@ -892,8 +813,7 @@ struct ProfileView: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-                    .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+                    .meadowPanel(radius: 16)
                 }
                 .buttonStyle(.plain)
             }
@@ -912,7 +832,7 @@ struct ProfileView: View {
                     HStack {
                         Label("Shared Workouts", systemImage: "square.and.arrow.up.fill")
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                         Spacer()
                         if socialService.mySharedWorkouts.count > Self.sharedWorkoutPreviewCount {
                             NavigationLink {
@@ -920,7 +840,7 @@ struct ProfileView: View {
                             } label: {
                                 Text("See All")
                                     .font(.subheadline)
-                                    .foregroundStyle(Color.groveSage)
+                                    .foregroundStyle(Color.groveAccent)
                             }
                         }
                     }
@@ -940,6 +860,8 @@ struct ProfileView: View {
                         }
                     }
                 }
+                .padding(cardInset)
+                .meadowPanel(radius: 16)
             }
         }
     }

@@ -20,7 +20,7 @@ struct HealthKitOnboardingView: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [Color.groveSage.opacity(0.1), Color.clear],
+                            colors: [Color.groveAccent.opacity(0.1), Color.clear],
                             center: .center,
                             startRadius: 20,
                             endRadius: 90
@@ -33,7 +33,7 @@ struct HealthKitOnboardingView: View {
                     .font(.system(size: 72))
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [Color.groveSage, Color.groveSage.opacity(0.7)],
+                            colors: [Color.groveAccent, Color.groveAccent.opacity(0.7)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -43,7 +43,7 @@ struct HealthKitOnboardingView: View {
                 // Floating Apple Watch icon
                 Image(systemName: "applewatch")
                     .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.groveSage.opacity(0.5))
+                    .foregroundStyle(Color.groveAccent.opacity(0.5))
                     .offset(x: 52, y: -40)
                     .rotationEffect(.degrees(appeared ? 0 : -20))
 
@@ -65,14 +65,14 @@ struct HealthKitOnboardingView: View {
                 Text("Connect Apple Health")
                     .font(.title2)
                     .fontWeight(.bold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                     .opacity(appeared ? 1 : 0)
                     .offset(y: appeared ? 0 : 12)
                     .animation(.easeOut(duration: 0.4).delay(0.1), value: appeared)
 
                 Text("See heart rate and calories from your Apple Watch workouts right inside Grove.")
                     .font(.body)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
                     .opacity(appeared ? 1 : 0)
@@ -87,7 +87,7 @@ struct HealthKitOnboardingView: View {
             VStack(alignment: .leading, spacing: 18) {
                 benefitRow(icon: "heart.fill", color: .red, text: "Heart rate stats (min, avg, max)", delay: 0)
                 benefitRow(icon: "flame.fill", color: .orange, text: "Calories burned per workout", delay: 0.06)
-                benefitRow(icon: "applewatch", color: Color.groveSage, text: "Auto-matches your Apple Watch data", delay: 0.12)
+                benefitRow(icon: "applewatch", color: Color.groveAccent, text: "Auto-matches your Apple Watch data", delay: 0.12)
             }
             .padding(.horizontal, 40)
 
@@ -98,10 +98,10 @@ struct HealthKitOnboardingView: View {
                 if isConnected {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                         Text("Connected!")
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                     .font(.title3)
                     .transition(.scale.combined(with: .opacity))
@@ -122,13 +122,13 @@ struct HealthKitOnboardingView: View {
                         .frame(height: 54)
                         .background(
                             LinearGradient(
-                                colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                                colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+                        .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
                     }
                     .disabled(isConnecting || !healthKitManager.isAvailable)
                     .padding(.horizontal, 24)
@@ -138,7 +138,7 @@ struct HealthKitOnboardingView: View {
                     } label: {
                         Text("Not Now")
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
                 }
             }
@@ -146,7 +146,7 @@ struct HealthKitOnboardingView: View {
             .opacity(appeared ? 1 : 0)
             .animation(.easeOut(duration: 0.4).delay(0.4), value: appeared)
         }
-        .background(Color.groveBackground.ignoresSafeArea())
+        .background(OnboardingBackdrop())
         .onAppear {
             appeared = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -169,7 +169,7 @@ struct HealthKitOnboardingView: View {
 
             Text(text)
                 .font(.subheadline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
         }
         .opacity(benefitsAppeared ? 1 : 0)
         .offset(x: benefitsAppeared ? 0 : 16)

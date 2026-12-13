@@ -23,22 +23,23 @@ struct ProgressInsightsEngine {
 
         // Volume trend: compare this week vs last week
         if let thisMonday = currentMonday(from: today, calendar: calendar),
-           let lastMonday = calendar.date(byAdding: .day, value: -7, to: thisMonday) {
+           let lastMonday = calendar.date(byAdding: .day, value: -7, to: thisMonday),
+           let lastWeekCutoff = calendar.date(byAdding: .day, value: -7, to: Date()) {
             let thisWeekVolume = weeklyVolume(workouts: completedWorkouts, weekStart: thisMonday, calendar: calendar)
-            let lastWeekVolume = weeklyVolume(workouts: completedWorkouts, weekStart: lastMonday, calendar: calendar)
+            let lastWeekVolume = weeklyVolume(workouts: completedWorkouts, weekStart: lastMonday, calendar: calendar, through: lastWeekCutoff)
 
             if lastWeekVolume > 0 && thisWeekVolume > 0 {
                 let change = ((thisWeekVolume - lastWeekVolume) / lastWeekVolume) * 100
                 if change > 5 {
                     insights.append(ProgressInsight(
                         icon: "arrow.up.right",
-                        message: "Your total volume is up \(Int(change))% from last week — keep pushing!",
+                        message: "Your total volume is up \(Int(change))% from this point last week — keep pushing!",
                         color: "sage"
                     ))
                 } else if change < -5 {
                     insights.append(ProgressInsight(
                         icon: "arrow.down.right",
-                        message: "Volume dipped \(abs(Int(change)))% from last week. Rest weeks are important too.",
+                        message: "Volume dipped \(abs(Int(change)))% from this point last week. Rest weeks are important too.",
                         color: "rust"
                     ))
                 }
@@ -145,13 +146,13 @@ struct ProgressInsightsEngine {
         return calendar.date(byAdding: .day, value: -daysBack, to: date)
     }
 
-    private static func weeklyVolume(workouts: [Workout], weekStart: Date, calendar: Calendar) -> Double {
+    private static func weeklyVolume(workouts: [Workout], weekStart: Date, calendar: Calendar, through cutoff: Date = .now) -> Double {
         let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
         var total: Double = 0
 
         for workout in workouts {
             guard let completedAt = workout.completedAt,
-                  completedAt >= weekStart && completedAt < weekEnd else { continue }
+                  completedAt >= weekStart && completedAt < weekEnd && completedAt <= cutoff else { continue }
 
             for log in workout.exercises where log.status == .completed {
                 for set in log.sets where set.isCompleted && !set.isWarmup && set.bodyweightModifier != .assisted {

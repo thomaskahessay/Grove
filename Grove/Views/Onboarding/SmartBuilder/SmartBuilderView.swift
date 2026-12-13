@@ -16,9 +16,7 @@ struct SmartBuilderView: View {
 
     var body: some View {
         ZStack {
-            // Background — use solid color to match container (gradient gets clipped by parent)
-            Color.groveBackground
-                .ignoresSafeArea()
+            OnboardingBackdrop()
 
             // Content
             VStack(spacing: 0) {
@@ -95,7 +93,7 @@ struct SmartBuilderView: View {
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.body.weight(.medium))
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                         .frame(width: 32, height: 32)
                 }
                 .transition(.opacity)
@@ -109,7 +107,7 @@ struct SmartBuilderView: View {
             HStack(spacing: 6) {
                 ForEach(0...state.totalSteps, id: \.self) { step in
                     Capsule()
-                        .fill(step <= state.currentStep ? Color.groveSage : Color.groveSage.opacity(0.2))
+                        .fill(step <= state.currentStep ? Color.groveAccent : Color.groveAccent.opacity(0.2))
                         .frame(width: step == state.currentStep ? 20 : 8, height: 4)
                         .animation(.easeInOut(duration: 0.3), value: state.currentStep)
                 }
@@ -160,13 +158,13 @@ struct SmartBuilderView: View {
             .frame(height: 54)
             .background(
                 LinearGradient(
-                    colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                    colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
             )
             .clipShape(RoundedRectangle(cornerRadius: 16))
-            .shadow(color: Color.groveSage.opacity(0.3), radius: 8, y: 4)
+            .shadow(color: Color.groveAccent.opacity(0.3), radius: 8, y: 4)
         }
         .disabled(blockedReason != nil)
         .opacity(blockedReason != nil ? 0.5 : 1.0)

@@ -11,7 +11,7 @@ struct SplitAndStyleStep: View {
                 VStack(spacing: 10) {
                     Text(state.isOwnRoutine ? "What split\ndo you run?" : "Pick your\ntraining style")
                         .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .multilineTextAlignment(.center)
                         .lineSpacing(4)
 
@@ -19,7 +19,7 @@ struct SplitAndStyleStep: View {
                          ? "Pick the closest one. You can rename the days next"
                          : "We'll organize your exercises around this split")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
                 .padding(.top, 24)
                 .opacity(appeared ? 1 : 0)
@@ -41,7 +41,7 @@ struct SplitAndStyleStep: View {
                     Text("REP RANGE")
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                         .tracking(0.5)
 
                     HStack(spacing: 10) {
@@ -75,14 +75,14 @@ struct SplitAndStyleStep: View {
                 HStack {
                     Text(split.rawValue)
                         .font(.headline)
-                        .foregroundStyle(isSelected ? .white : Color.groveText)
+                        .foregroundStyle(isSelected ? .white : Color.groveInk)
 
                     Spacer()
 
                     // Selection indicator
                     ZStack {
                         Circle()
-                            .stroke(isSelected ? Color.white.opacity(0.4) : Color.groveSage.opacity(0.3), lineWidth: 1.5)
+                            .stroke(isSelected ? Color.white.opacity(0.4) : Color.groveAccent.opacity(0.3), lineWidth: 1.5)
                             .frame(width: 22, height: 22)
 
                         if isSelected {
@@ -98,26 +98,26 @@ struct SplitAndStyleStep: View {
                     ? (state.isOwnRoutine ? "Name each day yourself" : "You choose the muscle groups for each day")
                     : split.weekPreview(for: state.daysPerWeek))
                     .font(.caption)
-                    .foregroundStyle(isSelected ? .white.opacity(0.8) : Color.groveTextSecondary)
+                    .foregroundStyle(isSelected ? .white.opacity(0.8) : Color.groveNeutral)
                     .lineLimit(2)
             }
             .padding(16)
             .background(
                 isSelected
                     ? AnyShapeStyle(LinearGradient(
-                        colors: [Color.groveSage, Color.groveSage.opacity(0.85)],
+                        colors: [Color.groveAccent, Color.groveAccent.opacity(0.85)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ))
-                    : AnyShapeStyle(Color.groveCardBackground)
+                    : AnyShapeStyle(Color.grovePanel)
             )
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
-                    .stroke(isSelected ? Color.clear : Color.groveSage.opacity(0.12), lineWidth: 1)
+                    .stroke(isSelected ? Color.clear : Color.groveAccent.opacity(0.12), lineWidth: 1)
             )
             .shadow(
-                color: isSelected ? Color.groveSage.opacity(0.2) : .clear,
+                color: isSelected ? Color.groveAccent.opacity(0.2) : .clear,
                 radius: 6, y: 3
             )
         }
@@ -135,31 +135,31 @@ struct SplitAndStyleStep: View {
             VStack(spacing: 8) {
                 Image(systemName: range.icon)
                     .font(.title3)
-                    .foregroundStyle(isSelected ? .white : Color.groveSage)
+                    .foregroundStyle(isSelected ? .white : Color.groveAccent)
                     .symbolEffect(.bounce, value: isSelected)
 
                 Text(range.rawValue)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(isSelected ? .white : Color.groveText)
+                    .foregroundStyle(isSelected ? .white : Color.groveInk)
 
                 Text(range.subtitle)
                     .font(.caption2)
-                    .foregroundStyle(isSelected ? .white.opacity(0.7) : Color.groveTextSecondary)
+                    .foregroundStyle(isSelected ? .white.opacity(0.7) : Color.groveNeutral)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 100)
             .background(
                 isSelected
-                    ? AnyShapeStyle(Color.groveSage)
-                    : AnyShapeStyle(Color.groveCardBackground)
+                    ? AnyShapeStyle(Color.groveAccent)
+                    : AnyShapeStyle(Color.grovePanel)
             )
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
-                    .stroke(isSelected ? Color.clear : Color.groveSage.opacity(0.12), lineWidth: 1)
+                    .stroke(isSelected ? Color.clear : Color.groveAccent.opacity(0.12), lineWidth: 1)
             )
             .shadow(
-                color: isSelected ? Color.groveSage.opacity(0.2) : .clear,
+                color: isSelected ? Color.groveAccent.opacity(0.2) : .clear,
                 radius: 6, y: 3
             )
         }

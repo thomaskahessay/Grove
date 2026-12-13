@@ -50,7 +50,7 @@ struct PersonalRecordsView: View {
             }
             .padding()
         }
-        .background(Color.groveBackground)
+        .groveNavigationBackdrop()
         .navigationTitle("Personal Records")
     }
 
@@ -59,7 +59,7 @@ struct PersonalRecordsView: View {
             Text("\(currentPRs.count)")
                 .font(.largeTitle)
                 .fontWeight(.bold)
-                .foregroundStyle(Color.groveTerracotta)
+                .foregroundStyle(Color.groveSky)
 
             Text(currentPRs.count == 1 ? "Exercise" : "Exercises")
                 .font(.subheadline)
@@ -72,11 +72,11 @@ struct PersonalRecordsView: View {
         VStack(spacing: 12) {
             Image(systemName: "trophy")
                 .font(.largeTitle)
-                .foregroundStyle(Color.groveWarmSand)
+                .foregroundStyle(Color.groveNeutral)
 
             Text("No personal records yet")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Text("Complete workouts to start tracking your max weight per exercise.")
                 .font(.subheadline)
@@ -98,14 +98,14 @@ private struct PRGalleryRow: View {
         HStack(spacing: 16) {
             Image(systemName: "trophy.fill")
                 .font(.title2)
-                .foregroundStyle(Color.groveTerracotta)
+                .foregroundStyle(Color.groveSky)
                 .frame(width: 44, height: 44)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(record.exercise?.name ?? "Unknown Exercise")
                     .font(.body)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Text(record.achievedAt.formatted(.dateTime.month().day().year()))
                     .font(.caption)
@@ -119,7 +119,7 @@ private struct PRGalleryRow: View {
                     Text("\(record.reps) reps")
                         .font(.title3)
                         .fontWeight(.bold)
-                        .foregroundStyle(Color.groveTerracotta)
+                        .foregroundStyle(Color.groveSky)
 
                     Text("Bodyweight")
                         .font(.caption)
@@ -128,7 +128,7 @@ private struct PRGalleryRow: View {
                     Text("\(record.weight.formatted()) \(unitLabel)")
                         .font(.title3)
                         .fontWeight(.bold)
-                        .foregroundStyle(Color.groveTerracotta)
+                        .foregroundStyle(Color.groveSky)
 
                     Text("\(record.reps) reps")
                         .font(.caption)
@@ -137,7 +137,7 @@ private struct PRGalleryRow: View {
             }
         }
         .padding()
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 12))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
     }
 }

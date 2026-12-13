@@ -8,13 +8,11 @@ struct FeedItemCard: View {
     var onUseTemplate: (() -> Void)? = nil
     @Binding var triggerSeedAnimation: Bool
     let onProfileTap: () -> Void
-    let onWater: () -> Void
+    let onWater: () async -> Bool
     let onSeed: () -> Void
-    let onSunlight: () -> Void
+    let onSunlight: () async -> Bool
 
-    @State private var showWaterAnimation = false
-    @State private var showSunlightAnimation = false
-    @State private var showSeedAnimation = false
+    @State private var reaction: InteractionType?
 
     private var exercises: [SharedExercise] { item.parsedExercises }
 
@@ -24,13 +22,17 @@ struct FeedItemCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            Color.clear
+                .frame(height: CardSceneBackgroundView.openSpace)
+                .accessibilityHidden(true)
 
             // Workout title + category + PR pill
             HStack(spacing: 6) {
                 Text(item.workoutName)
-                    .font(.headline)
-                    .foregroundStyle(Color.groveText)
-                    .lineLimit(1)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Color.groveInk)
+                    .lineLimit(2)
+                    .layoutPriority(1)
 
                 if let category = item.templateCategory,
                    let tc = TemplateCategory(rawValue: category),
@@ -38,20 +40,20 @@ struct FeedItemCard: View {
                     Label(category, systemImage: tc.icon)
                         .labelStyle(.titleAndIcon)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Color.groveSage.opacity(0.12))
+                        .background(Color.groveAccent.opacity(0.12))
                         .clipShape(Capsule())
                 }
 
                 if item.hasPRs {
                     Label(item.prCount == 1 ? "PR" : "\(item.prCount) PRs", systemImage: "star.fill")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.groveTerracotta)
+                        .foregroundStyle(Color.groveSky)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Color.groveTerracotta.opacity(0.12))
+                        .background(Color.groveSky.opacity(0.12))
                         .clipShape(Capsule())
                 }
             }
@@ -59,8 +61,8 @@ struct FeedItemCard: View {
             // One quiet stats line instead of a boxed grid
             if !statsLine.isEmpty {
                 Text(statsLine)
-                    .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.groveNeutral)
             }
 
             if !exercises.isEmpty {
@@ -71,55 +73,36 @@ struct FeedItemCard: View {
             if let reactions = reactionSummary {
                 Text(reactions)
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .lineLimit(2)
             }
 
             // Interaction bar — hidden on own posts
             if !isOwnPost {
+                Divider()
                 InteractionBar(
                     summary: interactions,
                     showSunlight: showSunlight,
-                    onWater: {
-                        showWaterAnimation = true
-                        onWater()
-                    },
-                    onSeed: {
-                        onSeed()
-                    },
-                    onSunlight: {
-                        showSunlightAnimation = true
-                        onSunlight()
-                    }
+                    reaction: $reaction,
+                    onWater: onWater,
+                    onSeed: onSeed,
+                    onSunlight: onSunlight
                 )
             }
         }
-        .padding(14)
-        // One accent: the growing scene behind the card reflects water and sunlight.
-        // PRs are marked with the pill above rather than a border/glow/shimmer as well.
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, isOwnPost ? 16 : 6)
         .background {
-            CardSceneBackgroundView(interactions: interactions, hasPRs: item.hasPRs)
+            CardSceneBackgroundView(interactions: interactions, reaction: $reaction)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay {
-            if showWaterAnimation {
-                WaterTapAnimation {
-                    showWaterAnimation = false
-                }
-            }
-            if showSunlightAnimation {
-                SunlightTapAnimation {
-                    showSunlightAnimation = false
-                }
-            }
-            if showSeedAnimation {
-                SeedTapAnimation {
-                    showSeedAnimation = false
-                }
-            }
+            RoundedRectangle(cornerRadius: 22)
+                .strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
+                .allowsHitTesting(false)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(Rectangle())
         .contextMenu {
             if let onUseTemplate, !exercises.isEmpty {
                 Button("Use as template", systemImage: "doc.badge.plus", action: onUseTemplate)
@@ -127,7 +110,7 @@ struct FeedItemCard: View {
         }
         .onChange(of: triggerSeedAnimation) { _, shouldAnimate in
             if shouldAnimate {
-                showSeedAnimation = true
+                reaction = .seed
                 // Reset the trigger so it can fire again
                 triggerSeedAnimation = false
             }
@@ -138,32 +121,21 @@ struct FeedItemCard: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Group {
-                if isOwnPost {
-                    Text("Your workout")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveSage)
-                } else {
-                    HStack(spacing: 8) {
-                        avatarView
-                        Text(item.friendName)
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveText)
-                    }
-                    .contentShape(Rectangle())
-                    .highPriorityGesture(TapGesture().onEnded {
-                        onProfileTap()
-                    })
+            HStack(spacing: 10) {
+                if !isOwnPost { avatarView }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isOwnPost ? "Your workout" : item.friendName)
+                        .font(.headline)
+                        .foregroundStyle(Color.groveInk)
+                    Text(item.timeAgo)
+                        .font(.caption)
+                        .foregroundStyle(Color.groveNeutral)
                 }
             }
+            .contentShape(Rectangle())
+            .highPriorityGesture(TapGesture().onEnded { onProfileTap() }, isEnabled: !isOwnPost)
 
             Spacer()
-
-            Text(item.timeAgo)
-                .font(.caption)
-                .foregroundStyle(.secondary)
 
             // Side actions live here instead of a full-width button.
             if let onUseTemplate, !exercises.isEmpty {
@@ -172,7 +144,7 @@ struct FeedItemCard: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
@@ -241,7 +213,7 @@ struct FeedItemCard: View {
             if hiddenCount > 0 {
                 Text("+\(hiddenCount) more")
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .padding(.leading, 20)
             }
         }
@@ -249,15 +221,15 @@ struct FeedItemCard: View {
 
     private func exerciseRow(_ exercise: SharedExercise) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: exercise.isPR ? "star.fill" : "checkmark.circle.fill")
+            Image(systemName: exercise.isPR ? "trophy.fill" : "checkmark.circle.fill")
                 .font(.caption2)
-                .foregroundStyle(exercise.isPR ? Color.groveTerracotta : Color.groveSage)
+                .foregroundStyle(exercise.isPR ? Color.groveSky : Color.groveAccent)
                 .frame(width: 14)
 
             Text(exercise.name)
                 .font(.caption)
                 .fontWeight(exercise.isPR ? .semibold : .regular)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .lineLimit(1)
 
             Spacer(minLength: 4)
@@ -265,12 +237,12 @@ struct FeedItemCard: View {
             if let summary = exercise.summary {
                 Text(summary)
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .fixedSize()
             } else if exercise.setCount > 0 {
                 Text("\(exercise.setCount) sets")
                     .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .fixedSize()
             }
         }
@@ -280,20 +252,21 @@ struct FeedItemCard: View {
 
     private var avatarView: some View {
         Circle()
-            .fill(Color.groveSage.opacity(0.15))
-            .frame(width: 32, height: 32)
+            .fill(Color.groveAccent.opacity(0.15))
+            .frame(width: 44, height: 44)
             .overlay {
                 if let data = item.friendProfileImageData,
                    let img = UIImage(data: data) {
                     Image(uiImage: img)
                         .resizable()
                         .scaledToFill()
+                        .frame(width: 44, height: 44)
                         .clipShape(Circle())
                 } else {
                     Text(initials(for: item.friendName))
                         .font(.caption2)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
     }
@@ -324,9 +297,9 @@ struct FeedItemCard: View {
                 showSunlight: true,
                 triggerSeedAnimation: .constant(false),
                 onProfileTap: {},
-                onWater: {},
+                onWater: { true },
                 onSeed: {},
-                onSunlight: {}
+                onSunlight: { true }
             )
             // Alex's Leg Day — 2 PRs, 5 waters, 2 sunlights, 4 seeds
             FeedItemCard(
@@ -335,14 +308,14 @@ struct FeedItemCard: View {
                 showSunlight: false,
                 triggerSeedAnimation: .constant(false),
                 onProfileTap: {},
-                onWater: {},
+                onWater: { true },
                 onSeed: {},
-                onSunlight: {}
+                onSunlight: { true }
             )
         }
         .padding()
     }
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }
 
 #Preview("Lightly Interacted") {
@@ -357,9 +330,9 @@ struct FeedItemCard: View {
                 showSunlight: true,
                 triggerSeedAnimation: .constant(false),
                 onProfileTap: {},
-                onWater: {},
+                onWater: { true },
                 onSeed: {},
-                onSunlight: {}
+                onSunlight: { true }
             )
             // Jordan's Upper Body — 1 water only
             FeedItemCard(
@@ -368,14 +341,14 @@ struct FeedItemCard: View {
                 showSunlight: false,
                 triggerSeedAnimation: .constant(false),
                 onProfileTap: {},
-                onWater: {},
+                onWater: { true },
                 onSeed: {},
-                onSunlight: {}
+                onSunlight: { true }
             )
         }
         .padding()
     }
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }
 
 #Preview("No Interactions") {
@@ -387,11 +360,11 @@ struct FeedItemCard: View {
             showSunlight: true,
             triggerSeedAnimation: .constant(false),
             onProfileTap: {},
-            onWater: {},
+            onWater: { true },
             onSeed: {},
-            onSunlight: {}
+            onSunlight: { true }
         )
         .padding()
     }
-    .background(Color.groveBackground)
+    .background { GroveBackdrop() }
 }

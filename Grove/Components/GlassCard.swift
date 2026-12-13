@@ -13,7 +13,6 @@ struct GlassCard<Content: View>: View {
     var body: some View {
         content
             .padding()
-            .background(.ultraThinMaterial)
             .glassEffect()
             .clipShape(RoundedRectangle(cornerRadius: 16))
     }
@@ -24,7 +23,7 @@ struct TintedGlassCard<Content: View>: View {
     let tint: Color
     let content: Content
 
-    init(tint: Color = .groveSage, @ViewBuilder content: () -> Content) {
+    init(tint: Color = .groveAccent, @ViewBuilder content: () -> Content) {
         self.tint = tint
         self.content = content()
     }
@@ -33,7 +32,6 @@ struct TintedGlassCard<Content: View>: View {
         content
             .padding()
             .background(tint.opacity(0.1))
-            .background(.ultraThinMaterial)
             .glassEffect()
             .clipShape(RoundedRectangle(cornerRadius: 16))
     }
@@ -51,7 +49,6 @@ struct GlassFloatingContainer<Content: View>: View {
         content
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(.ultraThinMaterial)
             .glassEffect()
             .clipShape(Capsule())
     }
@@ -69,7 +66,6 @@ struct GlassToolbar<Content: View>: View {
         content
             .padding()
             .frame(maxWidth: .infinity)
-            .background(.ultraThinMaterial)
             .glassEffect()
     }
 }
@@ -77,7 +73,7 @@ struct GlassToolbar<Content: View>: View {
 #Preview("GlassCard") {
     ZStack {
         LinearGradient(
-            colors: [.groveSage, .groveTerracotta],
+            colors: [.groveAccent, .groveSky],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -98,10 +94,10 @@ struct GlassToolbar<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            TintedGlassCard(tint: .groveTerracotta) {
+            TintedGlassCard(tint: .groveSky) {
                 HStack {
                     Image(systemName: "flame.fill")
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                     Text("12 day streak!")
                         .fontWeight(.medium)
                 }

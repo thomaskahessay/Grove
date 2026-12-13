@@ -82,7 +82,7 @@ struct ExercisePickerView: View {
                     } header: {
                         HStack {
                             Image(systemName: iconName(for: muscleGroup))
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
                             Text(muscleGroup.rawValue)
                                 .textCase(.uppercase)
                         }
@@ -91,6 +91,8 @@ struct ExercisePickerView: View {
             }
             .listStyle(.insetGrouped)
             .searchable(text: $searchText, prompt: "Search exercises")
+            .scrollContentBackground(.hidden)
+            .groveNavigationBackdrop()
             .navigationTitle("Add Exercises")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -128,7 +130,7 @@ struct ExercisePickerView: View {
                             showingAddExercise = true
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Color.groveSage)
+                        .tint(Color.groveAccent)
                     }
                 }
             }
@@ -204,7 +206,7 @@ struct ExercisePickerRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(exercise.name)
                         .font(.body)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     if let subgroup = exercise.muscleSubgroup {
                         Text(subgroup)
@@ -218,12 +220,12 @@ struct ExercisePickerRow: View {
                 if !exercise.isBuiltIn {
                     Image(systemName: "person.fill")
                         .font(.caption)
-                        .foregroundStyle(Color.groveTerracotta)
+                        .foregroundStyle(Color.groveSky)
                 }
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? Color.groveSage : .secondary)
+                    .foregroundStyle(isSelected ? Color.groveAccent : .secondary)
             }
             .padding(.vertical, 4)
         }

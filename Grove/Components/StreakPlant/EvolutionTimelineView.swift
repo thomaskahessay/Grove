@@ -1,61 +1,81 @@
 import SwiftUI
 
 struct EvolutionTimelineView: View {
+    @Environment(\.landscapePalette) private var palette
     let currentStage: PlantStage
-    var onStageTapped: ((PlantStage) -> Void)? = nil
+    let unlockedStage: PlantStage
+    let selectedStage: PlantStage
+    let onStageTapped: (PlantStage) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(PlantStage.allCases, id: \.rawValue) { stage in
-                    VStack(spacing: 5) {
-                        Circle()
-                            .fill(stage <= currentStage ? Color.groveSage : Color.groveWarmSand.opacity(0.4))
-                            .frame(width: 30, height: 30)
-                            .overlay {
-                                Image(systemName: iconFor(stage))
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(stage <= currentStage ? .white : .secondary)
-                            }
-
-                        Text(stage.displayName)
-                            .font(.caption2)
-                            .foregroundStyle(stage <= currentStage ? Color.groveText : .secondary)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .onTapGesture {
-                        onStageTapped?(stage)
-                    }
-
-                    if stage != PlantStage.allCases.last {
-                        Rectangle()
-                            .fill(stage < currentStage ? Color.groveSage : Color.groveWarmSand.opacity(0.3))
-                            .frame(width: 14, height: 2)
-                            .offset(y: -10)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(PlantStage.allCases, id: \.rawValue) { stage in
+                        stageButton(stage).id(stage.rawValue)
                     }
                 }
+                .padding(.horizontal)
             }
-            .padding(.horizontal)
+            .onChange(of: selectedStage, initial: true) { old, new in
+                withAnimation(reduceMotion || old == new ? nil : .easeInOut(duration: 0.28)) {
+                    reader.scrollTo(new.rawValue, anchor: .center)
+                }
+            }
         }
     }
 
-    private func iconFor(_ stage: PlantStage) -> String {
-        switch stage {
-        case .seed: return "circle.fill"
-        case .sprout: return "leaf"
-        case .seedling: return "leaf.fill"
-        case .youngPlant: return "camera.macro"
-        case .bush: return "tree"
-        case .floweringBush: return "tree.fill"
-        case .sapling: return "laurel.leading"
-        case .youngTree: return "tree.circle"
-        case .tree: return "tree.circle.fill"
-        case .groveTree: return "sparkles"
+    private func stageButton(_ stage: PlantStage) -> some View {
+        let locked = stage > unlockedStage
+        let selected = stage == selectedStage
+        let current = stage == currentStage
+        return Button {
+            onStageTapped(stage)
+        } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    if locked {
+                        Color(hex: "B4BFB3")
+                        GroveSpecimen(stage: stage)
+                            .colorMultiply(.black)
+                            .opacity(0.76)
+                            .padding(9)
+                    } else {
+                        Image(stage.landscapeAsset).resizable().scaledToFill()
+                    }
+                }
+                .frame(width: 100, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(alignment: .topTrailing) {
+                    if locked || current {
+                        Image(systemName: locked ? "lock.fill" : "checkmark")
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 20, height: 20)
+                            .background(.black.opacity(0.76), in: Circle())
+                            .padding(5)
+                    }
+                }
+                .padding(3)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 17)
+                        .strokeBorder(selected ? palette.accent : .clear, lineWidth: 2)
+                }
+                Text(stage.displayName)
+                    .font(.caption.weight(selected ? .bold : .medium))
+                    .foregroundStyle(Color.groveInk)
+                Text("Day \(stage.minStreak)")
+                    .font(.caption2)
+                    .foregroundStyle(Color.meadowSecondary)
+            }
+            .multilineTextAlignment(.center)
+            .frame(width: 106)
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(stage.displayName), day \(stage.minStreak)")
+        .accessibilityValue(locked ? "Locked" : (current ? "Current stage" : "Unlocked"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
-}
-
-#Preview {
-    EvolutionTimelineView(currentStage: .sapling)
 }

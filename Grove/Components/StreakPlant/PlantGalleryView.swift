@@ -44,7 +44,7 @@ struct PlantGalleryView: View {
             .padding(.horizontal)
             .padding(.top, 50)
         }
-        .background(Color.groveBackground)
+        .background(Color.groveCanvas)
     }
 }
 #endif

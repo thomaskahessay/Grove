@@ -30,7 +30,7 @@ struct SeedPickerSheet: View {
                             Text("Suggested")
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundStyle(Color.groveTextSecondary)
+                                .foregroundStyle(Color.groveNeutral)
                             Spacer()
                             Button {
                                 withAnimation(.easeInOut(duration: 0.2)) { shuffle += 1 }
@@ -38,7 +38,7 @@ struct SeedPickerSheet: View {
                                 Label("More ideas", systemImage: "shuffle")
                                     .font(.caption)
                                     .fontWeight(.medium)
-                                    .foregroundStyle(Color.groveSage)
+                                    .foregroundStyle(Color.groveAccent)
                             }
                             .buttonStyle(.plain)
                         }
@@ -52,18 +52,18 @@ struct SeedPickerSheet: View {
                                 HStack(spacing: 10) {
                                     Text(message)
                                         .font(.subheadline)
-                                        .foregroundStyle(Color.groveText)
+                                        .foregroundStyle(Color.groveInk)
                                         .multilineTextAlignment(.leading)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
                                     Image(systemName: "leaf")
                                         .font(.caption)
-                                        .foregroundStyle(Color.groveSage.opacity(0.5))
+                                        .foregroundStyle(Color.groveAccent.opacity(0.5))
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.groveCardBackground)
+                                .background(Color.grovePanel)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                                 .contentShape(RoundedRectangle(cornerRadius: 12))
                             }
@@ -76,7 +76,7 @@ struct SeedPickerSheet: View {
                         Text("Or write your own")
                             .font(.caption)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                             .padding(.horizontal, 4)
 
                         HStack(spacing: 10) {
@@ -94,14 +94,14 @@ struct SeedPickerSheet: View {
                             if !customMessage.isEmpty {
                                 Text("\(customMessage.count)/60")
                                     .font(.caption2)
-                                    .foregroundStyle(Color.groveTextSecondary)
+                                    .foregroundStyle(Color.groveNeutral)
                                     .monospacedDigit()
                             }
 
                             Button(action: sendCustom) {
                                 Image(systemName: "arrow.up.circle.fill")
                                     .font(.title2)
-                                    .foregroundStyle(trimmedCustom.isEmpty ? Color.groveTextSecondary.opacity(0.4) : Color.groveSage)
+                                    .foregroundStyle(trimmedCustom.isEmpty ? Color.groveNeutral.opacity(0.4) : Color.groveAccent)
                             }
                             .buttonStyle(.plain)
                             .disabled(trimmedCustom.isEmpty)
@@ -110,7 +110,7 @@ struct SeedPickerSheet: View {
                         .padding(.leading, 14)
                         .padding(.trailing, 8)
                         .padding(.vertical, 8)
-                        .background(Color.groveCardBackground)
+                        .background(Color.grovePanel)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
@@ -120,13 +120,13 @@ struct SeedPickerSheet: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("Plant a seed for \(item.friendName.components(separatedBy: " ").first ?? item.friendName)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
             }
         }

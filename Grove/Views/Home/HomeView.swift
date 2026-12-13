@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct HomeView: View {
+    var revealing = false
     @Environment(\.modelContext) private var modelContext
     @Environment(WorkoutSessionManager.self) private var sessionManager
     @Query private var users: [User]
@@ -22,8 +23,6 @@ struct HomeView: View {
     @Query private var creatineLogs: [CreatineLog]
 
     @State private var showingWeeklyPlan = false
-    /// New Workout screen, opened from the today card ("Do a different workout", etc.).
-    /// This replaced the floating + menu.
     @State private var showingWorkoutCreation = false
     @State private var showingCreatineCalendar = false
     @State private var restNudgeDismissed = false
@@ -129,77 +128,47 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    // Today's Workout Card
-                    Group {
-                        if let plan = todaysPlan {
-                            if plan.isRestDay {
-                                RestDayCard(onTrainAnyway: newWorkout)
-                            } else if let completedWorkout = plan.completedWorkout {
-                                CompletedTodayCard(
-                                    workout: completedWorkout,
-                                    tomorrowsPlan: tomorrowsPlan,
-                                    onPlanTomorrow: { showingWeeklyPlan = true },
-                                    onLogAnother: newWorkout
-                                )
-                            } else if let template = plan.template {
-                                TodayWorkoutCard(
-                                    workoutName: template.name,
-                                    exerciseCount: template.exerciseIDs.count,
-                                    category: template.category,
-                                    isResuming: sessionManager.activeWorkout != nil,
-                                    onStart: {
-                                        if sessionManager.activeWorkout != nil {
-                                            sessionManager.expandWorkout()
-                                        } else {
-                                            startTodaysWorkout(plan: plan)
-                                        }
-                                    },
-                                    onDifferentWorkout: newWorkout
-                                )
-                            } else if let next = nextPlannedWorkout {
-                                NextWorkoutCard(name: next.name, date: next.date, onStart: newWorkout)
-                            } else {
-                                EmptyTodayCard(onStart: newWorkout)
-                            }
-                        } else if let completedWorkout = todaysCompletedWorkout {
-                            CompletedTodayCard(
-                                workout: completedWorkout,
-                                tomorrowsPlan: tomorrowsPlan,
-                                onPlanTomorrow: { showingWeeklyPlan = true },
-                                onLogAnother: newWorkout
-                            )
-                        } else if let next = nextPlannedWorkout {
-                            NextWorkoutCard(name: next.name, date: next.date, onStart: newWorkout)
-                        } else {
-                            EmptyTodayCard(onStart: newWorkout)
-                        }
-                    }
-                    .coachMarkAnchor(.todaysWorkout)
-
-                    // Streak Plant — the hero of the home screen
+                VStack(spacing: 14) {
                     if let user = currentUser {
                         NavigationLink(destination: StreakDetailView(user: user)) {
                             plantHero(for: user)
                         }
                         .buttonStyle(.plain)
                         .coachMarkAnchor(.streakPlant)
+                        .padding(.horizontal, -16)
+                    }
 
+                    todaysWorkoutCard
+                        .coachMarkAnchor(.todaysWorkout)
+
+                    CalendarStripView()
+                        .coachMarkAnchor(.planMyWeek)
+
+                    if currentUser?.trackCreatine == true {
+                        CreatinePillView(
+                            isLogged: todaysCreatineLog != nil,
+                            streak: creatineStreak,
+                            onTap: { showingCreatineCalendar = true }
+                        )
+                        .meadowPanel()
+                    }
+
+                    if let user = currentUser {
                         // Rest day nudge
                         if user.consecutiveRestDays >= 3, !restNudgeDismissed {
                             HStack(spacing: 12) {
                                 Image(systemName: "sun.max.fill")
                                     .font(.title3)
-                                    .foregroundStyle(Color.groveWarmSand)
+                                    .foregroundStyle(Color.groveNeutral)
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Your plant's ready when you are")
                                         .font(.subheadline)
                                         .fontWeight(.medium)
-                                        .foregroundStyle(Color.groveText)
+                                        .foregroundStyle(Color.groveInk)
                                     Text("Even a short session today helps it keep growing.")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.meadowSecondary)
                                 }
 
                                 Spacer()
@@ -213,70 +182,48 @@ struct HomeView: View {
                                 }
                             }
                             .padding(14)
-                            .background(Color.groveWarmSand.opacity(0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .meadowPanel(radius: 16)
                             .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
 
-                    // Creatine Check-in
-                    if currentUser?.trackCreatine == true {
-                        CreatinePillView(
-                            isLogged: todaysCreatineLog != nil,
-                            streak: creatineStreak,
-                            onTap: { showingCreatineCalendar = true }
-                        )
-                    }
-
-                    // Calendar Strip + Plan My Week (one stop in the first-run tour)
-                    VStack(alignment: .leading, spacing: 24) {
-                    CalendarStripView()
-
-                    // Plan My Week
-                    Button {
-                        showingWeeklyPlan = true
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "calendar.badge.plus")
-                                .foregroundStyle(Color.groveSage)
-                            Text("Plan My Week")
-                                .font(.subheadline)
-                                .fontWeight(.medium)
-                                .foregroundStyle(Color.groveText)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(12)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10))
-                        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-                        .contentShape(RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
-                    }
-                    .coachMarkAnchor(.planMyWeek)
-
-                    // Recent Workouts Section
                     if !recentWorkouts.isEmpty {
                         RecentWorkoutsSection(workouts: recentWorkouts, allWorkouts: completedWorkouts)
                     }
-
                 }
-                .padding(.horizontal)
-                .padding(.top, 8)
-                // Room for the minimized workout card when it's showing; otherwise the
-                // list ends just above the tab bar.
+                .padding(.horizontal, 16)
                 .padding(.bottom, sessionManager.isMinimized ? 96 : 16)
+                .opacity(revealing ? 0 : 1)
+                .animation(.easeOut(duration: 0.46).delay(0.22), value: revealing)
+                .background {
+                    if let user = currentUser {
+                        MeadowScene(stage: user.landscapeStage, isWilted: user.isStreakWilted,
+                                    celebrating: todaysCompletedWorkout != nil)
+                    }
+                }
             }
-            .background(Color.groveBackground)
+            .environment(\.landscapePalette, .meadow(currentUser?.landscapeStage ?? .seed))
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .scrollEdgeEffectStyle(.soft, for: .top)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Plan My Week", systemImage: "calendar") {
+                        showingWeeklyPlan = true
+                    }
+                    .tint(Color.groveInk)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(sessionManager.activeWorkout == nil ? "New Workout" : "Resume Workout",
+                           systemImage: sessionManager.activeWorkout == nil ? "plus" : "play.fill",
+                           action: newWorkout)
+                        .tint(Color.groveInk)
+                }
                 ToolbarItem(placement: .principal) {
                     Text(welcomeMessage)
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -317,69 +264,60 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Start Today's Workout
+    @ViewBuilder
+    private var todaysWorkoutCard: some View {
+        if let active = sessionManager.activeWorkout {
+            WorkoutLaunchBar(title: "Resume Workout", detail: active.name, start: newWorkout)
+        } else if todaysPlan?.isRestDay == true {
+            RestDayCard(onTrainAnyway: newWorkout)
+                .meadowPanel()
+        } else if let completed = todaysPlan?.completedWorkout ?? (todaysPlan == nil ? todaysCompletedWorkout : nil) {
+            CompletedTodayCard(
+                workout: completed,
+                tomorrowsPlan: tomorrowsPlan,
+                onPlanTomorrow: { showingWeeklyPlan = true },
+                onLogAnother: newWorkout
+            )
+            .meadowPanel()
+        } else if let plan = todaysPlan, let template = plan.template {
+            WorkoutLaunchBar(
+                title: "Start Workout",
+                detail: "\(template.name) · \(template.exerciseIDs.count) \(template.exerciseIDs.count == 1 ? "exercise" : "exercises")",
+                start: { startTodaysWorkout(plan: plan) },
+                chooseAnother: newWorkout
+            )
+        } else if let next = nextPlannedWorkout {
+            let day = Calendar.current.isDateInTomorrow(next.date)
+                ? "tomorrow" : "on " + next.date.formatted(.dateTime.weekday(.wide))
+            WorkoutLaunchBar(title: "Start a Workout", detail: "Next up: \(next.name) \(day)", start: newWorkout)
+        } else {
+            WorkoutLaunchBar(title: "Start a Workout", detail: "Nothing planned today", start: newWorkout)
+        }
+    }
 
     private func plantHero(for user: User) -> some View {
         let stage = PlantStage.from(streak: user.currentStreak)
-        let drawnStage = user.isStreakWilted ? (PlantStage(rawValue: user.wiltedAtStage) ?? .seed) : stage
-        let plantSize: CGFloat = 150
-        // Early stages only draw near the soil, so trim the empty sky above them
-        let visibleFraction: CGFloat = switch drawnStage {
-        case .seed: 0.5
-        case .sprout, .seedling: 0.75
-        default: 1
-        }
 
-        return VStack(spacing: 12) {
-            StreakPlantView(
-                streak: user.currentStreak,
-                isWilted: user.isStreakWilted,
-                wiltedAtStage: PlantStage(rawValue: user.wiltedAtStage) ?? .seed,
-                style: user.plantStyle,
-                size: plantSize,
-                showLabel: false
-            )
-            .frame(height: plantSize * visibleFraction, alignment: .bottom)
-            .clipped()
+        return VStack(spacing: 3) {
+            // Match the photo behind the scroll content, including its tap target.
+            Color.clear
+                .aspectRatio(MeadowScene.heroRatio, contentMode: .fit)
+                .padding(.bottom, -12)
 
             Text(user.isStreakWilted ? "Streak broken" : "\(user.currentStreak)-day streak")
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundStyle(user.isStreakWilted ? Color.groveMutedRust : Color.groveSage)
+                .font(.title2.weight(.semibold))
+                .shadow(color: .black.opacity(0.75), radius: 4, y: 1)
 
-            // Progress toward the next growth stage
             if !user.isStreakWilted, let next = stage.nextStage,
                let days = stage.daysUntilNext(currentStreak: user.currentStreak) {
-                VStack(spacing: 6) {
-                    GeometryReader { geo in
-                        Capsule()
-                            .fill(Color.groveWarmSand.opacity(0.35))
-                            .overlay(alignment: .leading) {
-                                Capsule()
-                                    .fill(Color.groveSage)
-                                    .frame(width: geo.size.width * stage.progressToNext(currentStreak: user.currentStreak))
-                            }
-                    }
-                    .frame(width: 120, height: 4)
-
-                    Text("\(days) more \(days == 1 ? "day" : "days") to \(next.displayName)")
-                        .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary)
-                }
+                Text("\(days) more \(days == 1 ? "day" : "days") to \(next.displayName)")
+                    .font(.subheadline.weight(.medium))
+                    .shadow(color: .black, radius: 3, y: 1)
             }
         }
+        .foregroundStyle(.white)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-        .background(
-            RadialGradient(
-                colors: [Color.groveSage.opacity(0.12), Color.groveWarmSand.opacity(0.06)],
-                center: .bottom,
-                startRadius: 10,
-                endRadius: 260
-            )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 24))
-        .contentShape(RoundedRectangle(cornerRadius: 24))
+        .contentShape(Rectangle())
     }
 
     /// Opens New Workout, unless a workout is already running (then it's brought back).
@@ -415,7 +353,7 @@ struct TodayCardLink: View {
             Label(title, systemImage: systemImage)
                 .font(.subheadline)
                 .fontWeight(.medium)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(Color.groveInk)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
@@ -424,142 +362,55 @@ struct TodayCardLink: View {
     }
 }
 
-struct TodayWorkoutCard: View {
-    let workoutName: String
-    let exerciseCount: Int
-    let category: TemplateCategory
-    var isResuming: Bool = false
-    var onStart: (() -> Void)?
-    var onDifferentWorkout: (() -> Void)?
+/// Keep the primary action at full width and the alternate workout picker separate.
+private struct WorkoutLaunchBar: View {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.landscapePalette) private var palette
+    let title: String
+    let detail: String
+    let start: () -> Void
+    var chooseAnother: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Today's Workout")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text(workoutName)
-                        .font(.title2)
-                        .fontWeight(.bold)
-                        .foregroundStyle(Color.groveText)
+        let shape = RoundedRectangle(cornerRadius: 22)
+        let opaque = solid || contrast == .increased
+        VStack(spacing: 3) {
+            Button(action: start) {
+                HStack(spacing: 14) {
+                    Image(systemName: "play.fill")
+                        .font(.title3)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.headline)
+                        Text(detail).font(.subheadline)
+                    }
+                    .multilineTextAlignment(.leading)
                 }
-                Spacer()
-                CategoryIcon(category: category)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .background(palette.action.opacity(opaque ? 1 : 0.39), in: shape)
+            .glassEffect(opaque ? .identity : .clear.interactive(), in: shape)
 
-            HStack {
-                Label("\(exerciseCount) exercises", systemImage: "figure.strengthtraining.traditional")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-
-            Button(action: {
-                onStart?()
-            }) {
-                Text(isResuming ? "Resume Workout" : "Start Workout")
-            }
-            .buttonStyle(.primary)
-
-            if !isResuming, let onDifferentWorkout {
-                TodayCardLink(title: "Do a different workout", systemImage: "shuffle", action: onDifferentWorkout)
-            }
-        }
-        .padding(20)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-    }
-}
-
-// MARK: - Empty Today Card
-
-struct EmptyTodayCard: View {
-    var onStart: (() -> Void)?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 16) {
-                Image(systemName: "calendar")
-                    .font(.title)
-                    .foregroundStyle(Color.groveWarmSand)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Nothing planned today")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-
-                    Text("Start whatever you feel like")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            if let chooseAnother {
+                Button(action: chooseAnother) {
+                    Label("Change workout", systemImage: "shuffle")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.85), radius: 3, y: 1)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(opaque ? palette.action : .clear, in: Capsule())
+                        .contentShape(Rectangle())
                 }
-
-                Spacer()
-            }
-
-            // The main action here: it may be the only way to start from Home
-            // (e.g. someone who skipped planning in onboarding).
-            if let onStart {
-                Button("Start a Workout", action: onStart)
-                    .buttonStyle(.primary)
+                .buttonStyle(.plain)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-    }
-}
-
-// MARK: - Next Workout Card
-
-struct NextWorkoutCard: View {
-    let name: String
-    let date: Date
-    var onStart: (() -> Void)?
-
-    private var dayLabel: String {
-        let calendar = Calendar.current
-        if calendar.isDateInTomorrow(date) {
-            return "Tomorrow"
-        } else {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "EEEE"
-            return formatter.string(from: date)
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 16) {
-                Image(systemName: "calendar.badge.clock")
-                    .font(.title)
-                    .foregroundStyle(Color.groveTerracotta)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Nothing planned today")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-
-                    Text("Next up: \(name) \(dayLabel == "Tomorrow" ? "tomorrow" : "on \(dayLabel)")")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-            }
-
-            if let onStart {
-                Button("Start a Workout", action: onStart)
-                    .buttonStyle(.primary)
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity)
-        .glassEffect(.regular.tint(Color.groveTerracotta.opacity(0.08)), in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
     }
 }
 
@@ -571,19 +422,19 @@ struct RestDayCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 16) {
-                Image(systemName: "moon.fill")
+                Image(systemName: "moon")
                     .font(.title)
-                    .foregroundStyle(Color.groveTerracotta)
+                    .foregroundStyle(Color.groveSky)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Rest Day")
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     Text("Recovery is part of the plan")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.meadowSecondary)
                 }
 
                 Spacer()
@@ -595,14 +446,13 @@ struct RestDayCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity)
-        .glassEffect(.regular.tint(Color.groveTerracotta.opacity(0.08)), in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
     }
 }
 
 // MARK: - Completed Today Card
 
 struct CompletedTodayCard: View {
+    @Environment(\.landscapePalette) private var palette
     let workout: Workout
     let tomorrowsPlan: WorkoutPlan?
     var onPlanTomorrow: (() -> Void)?
@@ -613,15 +463,15 @@ struct CompletedTodayCard: View {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(palette.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(workout.name)
                         .font(.subheadline)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Text("\(workout.completedExerciseCount) exercises completed")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.meadowSecondary)
                 }
                 Spacer()
             }
@@ -636,8 +486,6 @@ struct CompletedTodayCard: View {
             }
         }
         .padding(16)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
     }
 
     @ViewBuilder
@@ -645,31 +493,31 @@ struct CompletedTodayCard: View {
         if let plan = tomorrowsPlan {
             if plan.isRestDay {
                 HStack(spacing: 10) {
-                    Image(systemName: "moon.fill")
-                        .foregroundStyle(Color.groveTerracotta)
+                    Image(systemName: "moon")
+                        .foregroundStyle(Color.groveSky)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Rest Day Tomorrow")
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                         Text("Recovery is part of the plan")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.meadowSecondary)
                     }
                     Spacer()
                 }
             } else if let template = plan.template {
                 HStack(spacing: 10) {
                     Image(systemName: "dumbbell.fill")
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(palette.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(template.name)
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                         Text("Tomorrow")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.meadowSecondary)
                     }
                     Spacer()
                 }
@@ -684,12 +532,12 @@ struct CompletedTodayCard: View {
     private var unscheduledTomorrow: some View {
         HStack(spacing: 10) {
             Image(systemName: "calendar")
-                .foregroundStyle(Color.groveWarmSand)
+                .foregroundStyle(Color.groveNeutral)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Tomorrow isn't planned yet")
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
             }
             Spacer()
             Button {
@@ -698,36 +546,9 @@ struct CompletedTodayCard: View {
                 Text("Plan My Week")
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(palette.accent)
             }
         }
-    }
-}
-
-// MARK: - Category Icon
-
-struct CategoryIcon: View {
-    let category: TemplateCategory
-
-    private var iconName: String {
-        switch category {
-        case .push: return "arrow.up.circle.fill"
-        case .pull: return "arrow.down.circle.fill"
-        case .legs: return "figure.walk.circle.fill"
-        case .upper: return "figure.arms.open"
-        case .lower: return "figure.run.circle.fill"
-        case .fullBody: return "figure.mixed.cardio"
-        case .chestTriceps: return "arrowtriangle.down.fill"
-        case .backBiceps: return "dumbbell.fill"
-        case .shoulders: return "figure.boxing"
-        case .custom: return "slider.horizontal.3"
-        }
-    }
-
-    var body: some View {
-        Image(systemName: iconName)
-            .font(.system(size: 36))
-            .foregroundStyle(Color.groveSage)
     }
 }
 
@@ -743,15 +564,16 @@ struct RecentWorkoutsSection: View {
                 HStack {
                     Text("Recent Workouts")
                         .font(.headline)
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(.white)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(.white)
                 }
                 .contentShape(Rectangle())
             }
+            .shadow(color: .black, radius: 3, y: 1)
             .buttonStyle(.plain)
 
             VStack(spacing: 0) {
@@ -763,17 +585,17 @@ struct RecentWorkoutsSection: View {
 
                     if index < workouts.count - 1 {
                         Divider()
-                            .padding(.leading, 48)
+                            .padding(.leading, 60)
                     }
                 }
             }
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+            .meadowPanel(radius: 18)
         }
     }
 }
 
 struct RecentWorkoutRow: View {
+    @Environment(\.landscapePalette) private var palette
     let workout: Workout
 
     private var formattedDate: String {
@@ -801,24 +623,25 @@ struct RecentWorkoutRow: View {
             // Category icon
             Image(systemName: workout.templateUsed?.category.icon ?? "dumbbell.fill")
                 .font(.title2)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(palette.accent)
+                .frame(width: 32)
 
             // Workout info
             VStack(alignment: .leading, spacing: 2) {
                 Text(workout.name)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 HStack(spacing: 8) {
                     Text(formattedDate)
                     Text("•")
                     Text(formattedDuration)
                     Text("•")
-                    Text("\(workout.completedExerciseCount) exercises")
+                    Text("^[\(workout.completedExerciseCount) exercise](inflect: true)")
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.meadowSecondary)
             }
 
             Spacer()
@@ -830,7 +653,7 @@ struct RecentWorkoutRow: View {
                         .fontWeight(.semibold)
                 }
                 .font(.caption)
-                .foregroundStyle(Color.groveSage)
+                .foregroundStyle(palette.accent)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Felt \(FeelRating.label(for: rating))")
             }
@@ -857,7 +680,7 @@ struct AllWorkoutsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(group.month)
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                             .padding(.horizontal, 4)
 
                         VStack(spacing: 0) {
@@ -869,19 +692,18 @@ struct AllWorkoutsView: View {
 
                                 if index < group.workouts.count - 1 {
                                     Divider()
-                                        .padding(.leading, 48)
+                                        .padding(.leading, 60)
                                 }
                             }
                         }
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-                        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
+                        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 18))
                     }
                 }
             }
             .padding(.horizontal)
             .padding(.bottom, 32)
         }
-        .background(Color.groveBackground)
+        .groveNavigationBackdrop()
         .navigationTitle("All Workouts")
         .navigationBarTitleDisplayMode(.large)
     }
@@ -924,6 +746,7 @@ struct AllWorkoutsView: View {
 // MARK: - Creatine Pill
 
 struct CreatinePillView: View {
+    @Environment(\.landscapePalette) private var palette
     let isLogged: Bool
     let streak: Int
     var onTap: () -> Void
@@ -933,13 +756,13 @@ struct CreatinePillView: View {
             HStack(spacing: 10) {
                 Image(systemName: isLogged ? "checkmark.circle.fill" : "drop.fill")
                     .font(.body)
-                    .foregroundStyle(isLogged ? Color.groveSage : Color.groveSage.opacity(0.5))
+                    .foregroundStyle(isLogged ? palette.accent : palette.accent.opacity(0.8))
                     .contentTransition(.symbolEffect(.replace))
 
                 Text(isLogged ? "Creatine taken" : "Creatine")
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundStyle(isLogged ? Color.groveTextSecondary : Color.groveText)
+                    .foregroundStyle(isLogged ? Color.meadowSecondary : Color.groveInk)
 
                 Spacer()
 
@@ -947,7 +770,7 @@ struct CreatinePillView: View {
                     Text("\(streak) days")
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(palette.accent)
                         .transition(.scale.combined(with: .opacity))
                 }
 
@@ -955,14 +778,9 @@ struct CreatinePillView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .glassEffect(
-                .regular.tint(isLogged ? Color.groveSage.opacity(0.06) : .clear),
-                in: RoundedRectangle(cornerRadius: 10)
-            )
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.25), value: isLogged)

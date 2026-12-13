@@ -61,7 +61,7 @@ struct StreakPlantView: View {
                     Text("\(streak)-day streak")
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
         }
@@ -93,7 +93,7 @@ struct StreakPlantView: View {
                 VStack(spacing: 8) {
                     Text(stage.displayName)
                         .font(.headline)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                     Text("Day \(stage.minStreak)\(stage.nextStage.map { "–\($0.minStreak - 1)" } ?? "+")")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -101,7 +101,7 @@ struct StreakPlantView: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
-                .background(Color.groveBackground)
+                .background(Color.groveCanvas)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
 
@@ -117,7 +117,7 @@ struct StreakPlantView: View {
             }
             .padding()
             .frame(maxWidth: .infinity)
-            .background(Color.groveBackground)
+            .background(Color.groveCanvas)
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
         .padding()

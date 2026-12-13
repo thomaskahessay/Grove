@@ -53,16 +53,17 @@ struct DayPlanSheet: View {
     }
 
     private func sharedTemplate(for template: WorkoutTemplate) -> SharedTemplate {
-        let exerciseNames = template.exerciseIDs.compactMap { id in
-            allExercises.first { $0.id == id }?.name
+        let exercises = template.exerciseIDs.compactMap { id in
+            allExercises.first { $0.id == id }
         }
         return SharedTemplate(
             name: template.name,
             category: template.category.rawValue,
-            exerciseNames: exerciseNames,
+            exerciseNames: exercises.map(\.name),
             defaultSets: template.defaultSets,
             defaultReps: template.defaultReps,
-            sharedBy: nil
+            sharedBy: nil,
+            exerciseDetails: exercises.map(SharedExerciseInfo.init(exercise:))
         )
     }
 
@@ -73,11 +74,11 @@ struct DayPlanSheet: View {
                     // Date header
                     HStack {
                         Image(systemName: "calendar")
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                         Text(dateHeader)
                             .font(.title3)
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
                     }
 
                     // Rest day toggle
@@ -102,7 +103,7 @@ struct DayPlanSheet: View {
                 }
                 .padding()
             }
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("Plan Day")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -140,14 +141,14 @@ struct DayPlanSheet: View {
 
     private var restDaySection: some View {
         HStack(spacing: 12) {
-            Image(systemName: "moon.fill")
+            Image(systemName: "moon")
                 .font(.title2)
-                .foregroundStyle(isRestDay ? Color.groveTerracotta : Color.groveWarmSand)
+                .foregroundStyle(isRestDay ? Color.groveSky : Color.groveNeutral)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Rest Day")
                     .font(.headline)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Text("Recovery is part of the plan")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -157,10 +158,10 @@ struct DayPlanSheet: View {
 
             Toggle("", isOn: $isRestDay)
                 .labelsHidden()
-                .tint(Color.groveSage)
+                .tint(Color.groveAccent)
         }
         .padding(16)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
@@ -168,7 +169,7 @@ struct DayPlanSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Assign a Workout")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             // User templates (only show after a category is selected)
             if filterCategory != nil && !filteredUserTemplates.isEmpty {
@@ -188,7 +189,7 @@ struct DayPlanSheet: View {
                                     .font(.caption)
                                     .fontWeight(.medium)
                             }
-                            .tint(.groveSage)
+                            .tint(.groveAccent)
                         }
                     }
 
@@ -251,7 +252,7 @@ struct DayPlanSheet: View {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
 
                 Button {
@@ -260,7 +261,7 @@ struct DayPlanSheet: View {
                     Label("Edit", systemImage: "pencil")
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
 
                 Button {
@@ -272,7 +273,7 @@ struct DayPlanSheet: View {
                     Label("Change", systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
 
@@ -282,13 +283,13 @@ struct DayPlanSheet: View {
                         Text("\(index + 1)")
                             .font(.subheadline)
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                             .frame(width: 24)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(exercise.name)
                                 .font(.subheadline)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
                             Text(exercise.muscleGroup.rawValue)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -305,7 +306,7 @@ struct DayPlanSheet: View {
                     }
                 }
             }
-            .background(Color.groveCardBackground)
+            .background(Color.grovePanel)
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
     }
@@ -347,13 +348,13 @@ struct DayPlanSheet: View {
         HStack(spacing: 12) {
             Image(systemName: "info.circle.fill")
                 .font(.title2)
-                .foregroundStyle(Color.groveWarmSand)
+                .foregroundStyle(Color.groveNeutral)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Missed Workout")
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 Text("You can mark this day as a rest day to preserve your streak")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -361,7 +362,7 @@ struct DayPlanSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.groveWarmSand.opacity(0.2))
+        .background(Color.groveNeutral.opacity(0.2))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
@@ -414,13 +415,13 @@ struct TemplatePlanRow: View {
             Button(action: onSelect) {
                 HStack(spacing: 12) {
                     Image(systemName: "doc.text.fill")
-                        .foregroundStyle(isSelected ? .white : Color.groveSage)
+                        .foregroundStyle(isSelected ? .white : Color.groveAccent)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(template.name)
                             .font(.subheadline)
                             .fontWeight(.medium)
-                        Text("\(template.exerciseIDs.count) exercises")
+                        Text("^[\(template.exerciseIDs.count) exercise](inflect: true)")
                             .font(.caption)
                             .foregroundStyle(isSelected ? .white.opacity(0.7) : .secondary)
                     }
@@ -445,12 +446,12 @@ struct TemplatePlanRow: View {
             .buttonStyle(.plain)
         }
         .padding(12)
-        .background(isSelected ? Color.groveSage : Color.groveCardBackground)
-        .foregroundStyle(isSelected ? .white : Color.groveText)
+        .background(isSelected ? Color.groveFill : Color.grovePanel)
+        .foregroundStyle(isSelected ? .white : Color.groveInk)
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .stroke(isSelected ? Color.groveSage : Color.groveWarmSand.opacity(0.5), lineWidth: 1)
+                .stroke(isSelected ? Color.groveAccent : Color.groveNeutral.opacity(0.22), lineWidth: 1)
         )
     }
 }
@@ -490,12 +491,12 @@ struct CategoryPlanButton: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.horizontal, 8)
-            .background(isSelected ? Color.groveSage : Color.groveCardBackground)
-            .foregroundStyle(isSelected ? .white : Color.groveText)
+            .background(isSelected ? Color.groveFill : Color.grovePanel)
+            .foregroundStyle(isSelected ? .white : Color.groveInk)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color.groveSage : Color.groveWarmSand.opacity(0.5), lineWidth: 1)
+                    .stroke(isSelected ? Color.groveAccent : Color.groveNeutral.opacity(0.22), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -571,7 +572,7 @@ struct NewTemplateSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Template Name")
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
 
                         TextField("e.g., Push Day, Leg Day", text: $templateName)
                             .textFieldStyle(.roundedBorder)
@@ -589,7 +590,7 @@ struct NewTemplateSheet: View {
                             HStack {
                                 Text("Suggested")
                                     .font(.headline)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
 
                                 Spacer()
 
@@ -599,7 +600,7 @@ struct NewTemplateSheet: View {
                                     Label("Refresh", systemImage: "arrow.clockwise")
                                         .font(.subheadline)
                                 }
-                                .tint(.groveSage)
+                                .tint(.groveAccent)
                             }
 
                             Text("Tap to add")
@@ -625,7 +626,7 @@ struct NewTemplateSheet: View {
                         HStack {
                             Text("Exercises")
                                 .font(.headline)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
 
                             Spacer()
 
@@ -635,14 +636,14 @@ struct NewTemplateSheet: View {
                                 Label("Add", systemImage: "plus")
                                     .font(.subheadline)
                             }
-                            .tint(.groveSage)
+                            .tint(.groveAccent)
                         }
 
                         if selectedExercises.isEmpty {
                             VStack(spacing: 12) {
                                 Image(systemName: "dumbbell")
                                     .font(.largeTitle)
-                                    .foregroundStyle(Color.groveWarmSand)
+                                    .foregroundStyle(Color.groveNeutral)
 
                                 Text("No exercises added yet")
                                     .font(.subheadline)
@@ -658,39 +659,10 @@ struct NewTemplateSheet: View {
                             .frame(maxWidth: .infinity)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 24)
-                            .background(Color.groveCardBackground)
+                            .background(Color.grovePanel)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(selectedExercises.enumerated()), id: \.element.id) { index, exercise in
-                                    SelectedExerciseRow(
-                                        exercise: exercise,
-                                        index: index + 1,
-                                        onRemove: {
-                                            withAnimation {
-                                                selectedExercises.removeAll { $0.id == exercise.id }
-                                            }
-                                        },
-                                        onMoveUp: index > 0 ? {
-                                            withAnimation {
-                                                selectedExercises.swapAt(index, index - 1)
-                                            }
-                                        } : nil,
-                                        onMoveDown: index < selectedExercises.count - 1 ? {
-                                            withAnimation {
-                                                selectedExercises.swapAt(index, index + 1)
-                                            }
-                                        } : nil
-                                    )
-
-                                    if index < selectedExercises.count - 1 {
-                                        Divider()
-                                            .padding(.leading, 56)
-                                    }
-                                }
-                            }
-                            .background(Color.groveCardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            ReorderableExerciseList(exercises: $selectedExercises, dividerInset: 56)
                         }
                     }
 
@@ -699,7 +671,7 @@ struct NewTemplateSheet: View {
                 .padding()
             }
             .scrollContentBackground(.hidden)
-            .background(Color.groveBackground.ignoresSafeArea())
+            .groveNavigationBackdrop()
             .navigationTitle("New Template")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -812,7 +784,7 @@ struct EditTemplateSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Template Name")
                             .font(.headline)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
 
                         TextField("e.g., Push Day, Leg Day", text: $templateName)
                             .textFieldStyle(.roundedBorder)
@@ -830,7 +802,7 @@ struct EditTemplateSheet: View {
                             HStack {
                                 Text("Suggested")
                                     .font(.headline)
-                                    .foregroundStyle(Color.groveText)
+                                    .foregroundStyle(Color.groveInk)
 
                                 Spacer()
 
@@ -840,7 +812,7 @@ struct EditTemplateSheet: View {
                                     Label("Refresh", systemImage: "arrow.clockwise")
                                         .font(.subheadline)
                                 }
-                                .tint(.groveSage)
+                                .tint(.groveAccent)
                             }
 
                             Text("Tap to add")
@@ -866,7 +838,7 @@ struct EditTemplateSheet: View {
                         HStack {
                             Text("Exercises")
                                 .font(.headline)
-                                .foregroundStyle(Color.groveText)
+                                .foregroundStyle(Color.groveInk)
 
                             Spacer()
 
@@ -876,14 +848,14 @@ struct EditTemplateSheet: View {
                                 Label("Add", systemImage: "plus")
                                     .font(.subheadline)
                             }
-                            .tint(.groveSage)
+                            .tint(.groveAccent)
                         }
 
                         if selectedExercises.isEmpty {
                             VStack(spacing: 12) {
                                 Image(systemName: "dumbbell")
                                     .font(.largeTitle)
-                                    .foregroundStyle(Color.groveWarmSand)
+                                    .foregroundStyle(Color.groveNeutral)
 
                                 Text("No exercises added yet")
                                     .font(.subheadline)
@@ -899,39 +871,10 @@ struct EditTemplateSheet: View {
                             .frame(maxWidth: .infinity)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 24)
-                            .background(Color.groveCardBackground)
+                            .background(Color.grovePanel)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(selectedExercises.enumerated()), id: \.element.id) { index, exercise in
-                                    SelectedExerciseRow(
-                                        exercise: exercise,
-                                        index: index + 1,
-                                        onRemove: {
-                                            withAnimation {
-                                                selectedExercises.removeAll { $0.id == exercise.id }
-                                            }
-                                        },
-                                        onMoveUp: index > 0 ? {
-                                            withAnimation {
-                                                selectedExercises.swapAt(index, index - 1)
-                                            }
-                                        } : nil,
-                                        onMoveDown: index < selectedExercises.count - 1 ? {
-                                            withAnimation {
-                                                selectedExercises.swapAt(index, index + 1)
-                                            }
-                                        } : nil
-                                    )
-
-                                    if index < selectedExercises.count - 1 {
-                                        Divider()
-                                            .padding(.leading, 56)
-                                    }
-                                }
-                            }
-                            .background(Color.groveCardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            ReorderableExerciseList(exercises: $selectedExercises, dividerInset: 56)
                         }
                     }
 
@@ -940,7 +883,7 @@ struct EditTemplateSheet: View {
                 .padding()
             }
             .scrollContentBackground(.hidden)
-            .background(Color.groveBackground.ignoresSafeArea())
+            .groveNavigationBackdrop()
             .navigationTitle("Edit Template")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

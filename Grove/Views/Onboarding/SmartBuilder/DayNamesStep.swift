@@ -14,13 +14,13 @@ struct DayNamesStep: View {
                 VStack(spacing: 10) {
                     Text("Name your days")
                         .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
 
                     Text(state.selectedSplit == .custom
                          ? "Type a name or pick one"
                          : "Filled in from \(state.selectedSplit.rawValue). Rename any day")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
                 .padding(.top, 24)
                 .opacity(appeared ? 1 : 0)
@@ -59,19 +59,19 @@ struct DayNamesStep: View {
                 }
             }
             .font(.caption.weight(.semibold))
-            .foregroundStyle(Color.groveTextSecondary)
+            .foregroundStyle(Color.groveNeutral)
             .tracking(0.5)
 
             TextField("e.g. Chest & Triceps", text: $state.customDayConfigs[index].name)
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .submitLabel(.done)
                 .padding(12)
-                .background(Color.groveCardBackground.opacity(0.5))
+                .background(Color.grovePanel.opacity(0.5))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(Color.groveSage.opacity(0.15), lineWidth: 1)
+                        .stroke(Color.groveAccent.opacity(0.15), lineWidth: 1)
                 )
 
             FlowLayout(spacing: 8) {
@@ -81,11 +81,11 @@ struct DayNamesStep: View {
             }
         }
         .padding(16)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.groveSage.opacity(0.12), lineWidth: 1)
+                .stroke(Color.groveAccent.opacity(0.12), lineWidth: 1)
         )
     }
 
@@ -100,14 +100,14 @@ struct DayNamesStep: View {
         } label: {
             Text(name)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(isSelected ? .white : Color.groveText)
+                .foregroundStyle(isSelected ? .white : Color.groveInk)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(isSelected ? Color.groveSage : Color.groveCardBackground.opacity(0.5))
+                .background(isSelected ? Color.groveFill : Color.grovePanel.opacity(0.5))
                 .clipShape(Capsule())
                 .overlay(
                     Capsule()
-                        .stroke(isSelected ? Color.clear : Color.groveSage.opacity(0.2), lineWidth: 1)
+                        .stroke(isSelected ? Color.clear : Color.groveAccent.opacity(0.2), lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)

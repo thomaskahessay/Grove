@@ -31,21 +31,25 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            profilePhotoSection
-            accountSection
-            preferencesSection
-            trainingPlanSection
-            sharingSection
-            if !socialService.hiddenUserNames.isEmpty {
-                hiddenPeopleSection
+            Group {
+                profilePhotoSection
+                accountSection
+                preferencesSection
+                trainingPlanSection
+                sharingSection
+                if !socialService.hiddenUserNames.isEmpty {
+                    hiddenPeopleSection
+                }
+                linksSection
+                appearanceSection
+                dataSection
+                appInfoSection
             }
-            linksSection
-            appearanceSection
-            dataSection
-            appInfoSection
+            .listRowBackground(Color.grovePanel)
         }
         .scrollContentBackground(.hidden)
-        .background(Color.groveBackground)
+        .groveNavigationBackdrop()
+        .tint(.groveAccent)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .photosPicker(isPresented: $showingPhotoPicker, selection: $photoItem, matching: .images)
@@ -141,7 +145,7 @@ struct SettingsView: View {
                     } label: {
                         ZStack(alignment: .bottomTrailing) {
                             Circle()
-                                .fill(Color.groveSage.opacity(0.15))
+                                .fill(Color.groveAccent.opacity(0.15))
                                 .frame(width: 72, height: 72)
                                 .overlay {
                                     if let data = user.profileImageData, let img = UIImage(data: data) {
@@ -153,12 +157,12 @@ struct SettingsView: View {
                                         Text(initials(for: user))
                                             .font(.title2)
                                             .fontWeight(.semibold)
-                                            .foregroundStyle(Color.groveSage)
+                                            .foregroundStyle(Color.groveAccent)
                                     }
                                 }
 
                             Circle()
-                                .fill(Color.groveSage)
+                                .fill(Color.groveFill)
                                 .frame(width: 22, height: 22)
                                 .overlay {
                                     Image(systemName: "camera.fill")
@@ -239,12 +243,12 @@ struct SettingsView: View {
             } label: {
                 HStack {
                     Label("Edit Training Plan", systemImage: "calendar.badge.plus")
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Spacer()
                     if let user = user {
                         Text("\(user.preferredDaysPerWeek) days/week")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.groveInk.opacity(0.78))
                     }
                     Image(systemName: "chevron.right")
                         .font(.caption)
@@ -258,12 +262,12 @@ struct SettingsView: View {
             } label: {
                 HStack {
                     Label("Training Days", systemImage: "calendar")
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Spacer()
                     if let user = user {
                         Text(trainingDaysSummary(for: user))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.groveInk.opacity(0.78))
                     }
                     Image(systemName: "chevron.right")
                         .font(.caption)
@@ -336,7 +340,7 @@ struct SettingsView: View {
                     Button("Show") {
                         Task { await socialService.unhideUser(id) }
                     }
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                 }
             }
         } header: {
@@ -365,7 +369,7 @@ struct SettingsView: View {
             } label: {
                 HStack {
                     Label("Apple Health", systemImage: "heart.text.square.fill")
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                     Spacer()
                     if isConnectingHealthKit {
                         ProgressView()
@@ -394,10 +398,10 @@ struct SettingsView: View {
             } label: {
                 Label {
                     Text("Show App Tour")
-                        .foregroundStyle(Color.groveText)
+                        .foregroundStyle(Color.groveInk)
                 } icon: {
                     Image(systemName: "questionmark.circle.fill")
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                 }
             }
         }
@@ -423,17 +427,17 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Image(systemName: mode.icon)
-                            .foregroundStyle(mode == selectedMode ? Color.groveSage : .secondary)
+                            .foregroundStyle(mode == selectedMode ? Color.groveAccent : .secondary)
                             .frame(width: 24)
 
                         Text(mode.rawValue)
-                            .foregroundStyle(Color.groveText)
+                            .foregroundStyle(Color.groveInk)
 
                         Spacer()
 
                         if mode == selectedMode {
                             Image(systemName: "checkmark")
-                                .foregroundStyle(Color.groveSage)
+                                .foregroundStyle(Color.groveAccent)
                                 .fontWeight(.semibold)
                         }
                     }

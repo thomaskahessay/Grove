@@ -161,13 +161,13 @@ struct ExerciseSelectionStep: View {
         VStack(spacing: 8) {
             Text(state.isOwnRoutine ? "Add your exercises" : "Build your workouts")
                 .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Text(state.isOwnRoutine
                  ? "Search for what you do, or let us fill in the rest"
                  : "Swipe to remove, search to add, drag to reorder")
                 .font(.subheadline)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 24)
@@ -190,24 +190,24 @@ struct ExerciseSelectionStep: View {
                                     Text("Day \(index + 1)")
                                     if isEmpty {
                                         Circle()
-                                            .fill(Color.groveTerracotta)
+                                            .fill(Color.groveFill)
                                             .frame(width: 5, height: 5)
                                     }
                                 }
                                 .font(.caption2.weight(.medium))
-                                .foregroundStyle(isSelected ? Color.groveSage : Color.groveTextSecondary.opacity(0.6))
+                                .foregroundStyle(isSelected ? Color.groveAccent : Color.groveNeutral.opacity(0.6))
 
                                 Text(label)
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(isSelected ? Color.groveText : Color.groveTextSecondary)
+                                    .foregroundStyle(isSelected ? Color.groveInk : Color.groveNeutral)
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(isSelected ? Color.groveSage.opacity(0.1) : Color.clear)
+                            .background(isSelected ? Color.groveAccent.opacity(0.1) : Color.clear)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke(isSelected ? Color.groveSage.opacity(0.3) : Color.clear, lineWidth: 1)
+                                    .stroke(isSelected ? Color.groveAccent.opacity(0.3) : Color.clear, lineWidth: 1)
                             )
                         }
                         .buttonStyle(.plain)
@@ -230,19 +230,19 @@ struct ExerciseSelectionStep: View {
 
             Image(systemName: "clock")
                 .font(.caption)
-                .foregroundStyle(isOverBudget ? Color.groveTerracotta : Color.groveSage)
+                .foregroundStyle(isOverBudget ? Color.groveSky : Color.groveAccent)
 
             Text("\(count) exercise\(count == 1 ? "" : "s") · ~\(estimatedMinutes) min")
                 .font(.caption.weight(.medium))
-                .foregroundStyle(isOverBudget ? Color.groveTerracotta : Color.groveText)
+                .foregroundStyle(isOverBudget ? Color.groveSky : Color.groveInk)
 
             if isOverBudget {
                 Text("over budget")
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(Color.groveTerracotta)
+                    .foregroundStyle(Color.groveSky)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color.groveTerracotta.opacity(0.1))
+                    .background(Color.groveSky.opacity(0.1))
                     .clipShape(Capsule())
             }
 
@@ -250,7 +250,7 @@ struct ExerciseSelectionStep: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
-        .background(Color.groveCardBackground.opacity(0.6))
+        .background(Color.grovePanel.opacity(0.6))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
@@ -290,13 +290,13 @@ struct ExerciseSelectionStep: View {
         VStack(spacing: 6) {
             Image(systemName: "dumbbell")
                 .font(.title3)
-                .foregroundStyle(Color.groveSage.opacity(0.6))
+                .foregroundStyle(Color.groveAccent.opacity(0.6))
             Text("No exercises for \(currentDayLabel) yet")
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Text("Search below for the ones you do")
                 .font(.caption)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 18)
@@ -306,7 +306,7 @@ struct ExerciseSelectionStep: View {
         HStack(spacing: 12) {
             Image(systemName: "line.3.horizontal")
                 .font(.caption)
-                .foregroundStyle(Color.groveTextSecondary.opacity(0.5))
+                .foregroundStyle(Color.groveNeutral.opacity(0.5))
 
             exerciseLabel(exercise)
 
@@ -338,23 +338,23 @@ struct ExerciseSelectionStep: View {
             HStack(spacing: 12) {
                 Image(systemName: "wand.and.stars")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                     .frame(width: 28, height: 28)
-                    .background(Color.groveSage.opacity(0.12), in: Circle())
+                    .background(Color.groveAccent.opacity(0.12), in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(currentDayExercises.isEmpty ? "Fill this day for me" : "Fill the rest for me")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.groveSage)
+                        .foregroundStyle(Color.groveAccent)
                     Text("Adds \(suggestions.count) suggestion\(suggestions.count == 1 ? "" : "s") that don't repeat what's here")
                         .font(.caption2)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                 }
 
                 Spacer()
             }
             .padding(10)
-            .background(Color.groveSage.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.groveAccent.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
             .padding(.vertical, 6)
         }
         .buttonStyle(.plain)
@@ -388,7 +388,7 @@ struct ExerciseSelectionStep: View {
             if results.count > resultLimit {
                 Text("\(results.count - resultLimit) more — search to narrow it down")
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .padding(.vertical, 8)
                     .editorRow()
             }
@@ -398,7 +398,7 @@ struct ExerciseSelectionStep: View {
         } header: {
             Text("Add exercises")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .textCase(.uppercase)
                 .tracking(0.5)
                 .padding(.top, 8)
@@ -409,7 +409,7 @@ struct ExerciseSelectionStep: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.subheadline)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
             TextField("Search exercises", text: $searchText)
                 .font(.subheadline)
                 .textFieldStyle(.plain)
@@ -421,18 +421,18 @@ struct ExerciseSelectionStep: View {
                     searchText = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.groveTextSecondary.opacity(0.6))
+                        .foregroundStyle(Color.groveNeutral.opacity(0.6))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
             }
         }
         .padding(12)
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(searchFocused ? Color.groveSage.opacity(0.5) : Color.groveSage.opacity(0.15), lineWidth: 1)
+                .stroke(searchFocused ? Color.groveAccent.opacity(0.5) : Color.groveAccent.opacity(0.15), lineWidth: 1)
         )
     }
 
@@ -446,13 +446,13 @@ struct ExerciseSelectionStep: View {
                     } label: {
                         Text(title(for: option))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(isSelected ? .white : Color.groveText)
+                            .foregroundStyle(isSelected ? .white : Color.groveInk)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
-                            .background(isSelected ? Color.groveSage : Color.groveCardBackground)
+                            .background(isSelected ? Color.groveFill : Color.grovePanel)
                             .clipShape(Capsule())
                             .overlay(
-                                Capsule().stroke(isSelected ? Color.clear : Color.groveSage.opacity(0.2), lineWidth: 1)
+                                Capsule().stroke(isSelected ? Color.clear : Color.groveAccent.opacity(0.2), lineWidth: 1)
                             )
                     }
                     .buttonStyle(.plain)
@@ -477,7 +477,7 @@ struct ExerciseSelectionStep: View {
             HStack(spacing: 12) {
                 Image(systemName: "plus.circle")
                     .font(.title3)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
 
                 exerciseLabel(exercise)
 
@@ -498,10 +498,10 @@ struct ExerciseSelectionStep: View {
             HStack(spacing: 12) {
                 Image(systemName: "plus.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                 Text(query.isEmpty ? "Create a new exercise" : "Create \"\(query)\"")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                 Spacer()
             }
             .padding(.vertical, 12)
@@ -515,13 +515,13 @@ struct ExerciseSelectionStep: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.name)
                 .font(.subheadline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
 
             Text([exercise.muscleGroup.rawValue, exercise.muscleSubgroup]
                 .compactMap { $0 }
                 .joined(separator: " · "))
                 .font(.caption2)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
         }
     }
 
@@ -532,10 +532,10 @@ struct ExerciseSelectionStep: View {
             HStack {
                 Image(systemName: "list.bullet.clipboard")
                     .font(.caption)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                 Text("Your Plan")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
                     .textCase(.uppercase)
                     .tracking(0.5)
                 Spacer()
@@ -547,25 +547,25 @@ struct ExerciseSelectionStep: View {
                     HStack {
                         Text("Day \(index + 1)")
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                             .frame(width: 40, alignment: .leading)
 
                         Text(label)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(selectedDayIndex == index ? Color.groveSage : Color.groveText)
+                            .foregroundStyle(selectedDayIndex == index ? Color.groveAccent : Color.groveInk)
 
                         Spacer()
 
                         Text(count == 0 ? "No exercises yet" : "\(count) exercises · ~\(count * 10) min")
                             .font(.caption2)
-                            .foregroundStyle(count == 0 ? Color.groveTerracotta : Color.groveTextSecondary)
+                            .foregroundStyle(count == 0 ? Color.groveSky : Color.groveNeutral)
                     }
                     .padding(.vertical, 8)
                     .padding(.horizontal, 12)
                     .background(
                         selectedDayIndex == index
-                            ? Color.groveSage.opacity(0.06)
-                            : (index % 2 == 0 ? Color.groveCardBackground.opacity(0.4) : Color.clear)
+                            ? Color.groveAccent.opacity(0.06)
+                            : (index % 2 == 0 ? Color.grovePanel.opacity(0.4) : Color.clear)
                     )
                     .contentShape(Rectangle())
                     .onTapGesture { selectDay(index) }
@@ -574,7 +574,7 @@ struct ExerciseSelectionStep: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color.groveSage.opacity(0.12), lineWidth: 1)
+                    .stroke(Color.groveAccent.opacity(0.12), lineWidth: 1)
             )
         }
     }

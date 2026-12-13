@@ -74,7 +74,7 @@ struct WorkoutShareCardView: View {
 
             statsRow
                 .padding(.vertical, 8)
-                .background(Color.groveWarmSand.opacity(0.3))
+                .background(Color.groveNeutral.opacity(0.3))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
             compactExerciseList
@@ -82,7 +82,7 @@ struct WorkoutShareCardView: View {
             footer
         }
         .padding(16)
-        .background(Color.groveBackground)
+        .background(Color.groveCanvas)
         .frame(width: 340)
         .environment(\.colorScheme, colorScheme)
     }
@@ -96,18 +96,18 @@ struct WorkoutShareCardView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(workout.name)
                     .font(.title2.bold())
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
                 HStack(spacing: 6) {
                     Text(formattedDuration)
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                     if let subtitle = healthKitSubtitle {
                         Text("·")
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                         Text(subtitle)
                             .font(.subheadline)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
                 }
             }
@@ -116,7 +116,7 @@ struct WorkoutShareCardView: View {
 
             statsRow
                 .padding(.vertical, 10)
-                .background(Color.groveWarmSand.opacity(0.3))
+                .background(Color.groveNeutral.opacity(0.3))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
             detailedExerciseList
@@ -124,7 +124,7 @@ struct WorkoutShareCardView: View {
             footer
         }
         .padding(20)
-        .background(Color.groveBackground)
+        .background(Color.groveCanvas)
         .frame(width: 390)
         .environment(\.colorScheme, colorScheme)
     }
@@ -136,25 +136,25 @@ struct WorkoutShareCardView: View {
             HStack(spacing: 5) {
                 Image(systemName: "leaf.fill")
                     .font(.subheadline)
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
                 Text("Grove")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.groveSage)
+                    .foregroundStyle(Color.groveAccent)
             }
             Spacer()
             if detailed {
                 Text(formattedDate)
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             } else {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("\(formattedDate) · \(formattedDuration)")
                         .font(.caption)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveNeutral)
                     if let subtitle = healthKitSubtitle {
                         Text(subtitle)
                             .font(.caption2)
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
                 }
             }
@@ -164,7 +164,7 @@ struct WorkoutShareCardView: View {
     private var workoutTitle: some View {
         Text(workout.name)
             .font(.title3.bold())
-            .foregroundStyle(Color.groveText)
+            .foregroundStyle(Color.groveInk)
     }
 
     private var statsRow: some View {
@@ -192,7 +192,7 @@ struct WorkoutShareCardView: View {
     private var footer: some View {
         Text("Tracked with Grove")
             .font(.caption2)
-            .foregroundStyle(Color.groveTextSecondary)
+            .foregroundStyle(Color.groveNeutral)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.top, 2)
     }
@@ -222,7 +222,7 @@ struct WorkoutShareCardView: View {
                 }
             }
         }
-        .background(Color.groveCardBackground)
+        .background(Color.grovePanel)
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
@@ -232,19 +232,19 @@ struct WorkoutShareCardView: View {
         HStack(spacing: 6) {
             Image(systemName: exerciseLog.status == .completed ? "checkmark.circle.fill" : "forward.fill")
                 .font(.caption2)
-                .foregroundStyle(exerciseLog.status == .completed ? Color.groveSage : Color.groveMutedRust)
+                .foregroundStyle(exerciseLog.status == .completed ? Color.groveAccent : Color.groveMutedRust)
                 .frame(width: 14)
 
             Text(exerciseLog.exercise?.name ?? "Unknown")
                 .font(.caption)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
                 .lineLimit(1)
 
             Spacer(minLength: 4)
 
             Text(compactSummary(exerciseLog))
                 .font(.caption2)
-                .foregroundStyle(Color.groveTextSecondary)
+                .foregroundStyle(Color.groveNeutral)
                 .fixedSize()
         }
     }
@@ -254,12 +254,12 @@ struct WorkoutShareCardView: View {
             HStack {
                 Image(systemName: exerciseLog.status == .completed ? "checkmark.circle.fill" : "forward.fill")
                     .font(.caption)
-                    .foregroundStyle(exerciseLog.status == .completed ? Color.groveSage : Color.groveMutedRust)
+                    .foregroundStyle(exerciseLog.status == .completed ? Color.groveAccent : Color.groveMutedRust)
 
                 Text(exerciseLog.exercise?.name ?? "Unknown")
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.groveText)
+                    .foregroundStyle(Color.groveInk)
 
                 Spacer()
 
@@ -287,7 +287,7 @@ struct WorkoutShareCardView: View {
                             Text("\(formatWeight(setLog.weight ?? 0)) \(unitLabel)")
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveText)
+                                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveInk)
 
                             Text("×")
                                 .font(.caption)
@@ -296,12 +296,12 @@ struct WorkoutShareCardView: View {
                             Text("\(setLog.reps ?? 0) reps")
                                 .font(.caption)
                                 .fontWeight(.medium)
-                                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveText)
+                                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveInk)
 
                             if prSetIDs.contains(setLog.id) {
                                 Image(systemName: "star.fill")
                                     .font(.caption2)
-                                    .foregroundStyle(Color.groveTerracotta)
+                                    .foregroundStyle(Color.groveSky)
                             }
 
                             Spacer()
@@ -322,12 +322,12 @@ struct WorkoutShareCardView: View {
             Text(value)
                 .font(.subheadline)
                 .fontWeight(.bold)
-                .foregroundStyle(accent ? Color.groveTerracotta : Color.groveText)
+                .foregroundStyle(accent ? Color.groveSky : Color.groveInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(label)
                 .font(.caption2)
-                .foregroundStyle(accent ? Color.groveTerracotta.opacity(0.8) : Color.groveTextSecondary)
+                .foregroundStyle(accent ? Color.groveSky.opacity(0.8) : Color.groveNeutral)
         }
         .frame(maxWidth: .infinity)
     }

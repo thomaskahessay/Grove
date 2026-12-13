@@ -15,6 +15,7 @@ struct SocialFeedView: View {
     /// so coming back doesn't count as a new visit.
     @State private var isShowingPushedPage = false
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showsNetwork = false
     @State private var selectedConnection: RootConnection?
     @State private var selectedProfileUserID: String?
     /// Tracks which workout just had a seed sent — triggers the drop animation immediately
@@ -43,21 +44,27 @@ struct SocialFeedView: View {
                         if socialService.isOffline && socialService.friends.isEmpty && socialService.feedItems.isEmpty {
                             offlineView
                         } else {
-                            groveSection
-
-                            if socialService.feedItems.isEmpty && !socialService.isLoading {
-                                noActivityView
-                            } else {
-                                feedList
+                            VStack(alignment: .leading, spacing: 16) {
+                                groveSection
+                                if socialService.feedItems.isEmpty && !socialService.isLoading {
+                                    noActivityView
+                                } else {
+                                    feedList
+                                }
                             }
+                            .frame(maxWidth: .infinity)
+                            .background {
+                                SocialMeadow().padding(.horizontal, -16)
+                            }
+                            .zIndex(-1) // Keep retry and error banners above the extended sky.
                         }
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
             }
-            .background(Color.groveBackground)
+            .groveNavigationBackdrop()
             .navigationTitle("Your grove")
             .toolbar {
                 #if DEBUG
@@ -75,7 +82,7 @@ struct SocialFeedView: View {
                         }
                     } label: {
                         Image(systemName: "ladybug")
-                            .foregroundStyle(Color.groveTextSecondary)
+                            .foregroundStyle(Color.groveNeutral)
                     }
                 }
                 #endif
@@ -120,18 +127,17 @@ struct SocialFeedView: View {
             }
             .sheet(item: $selectedSeedItem) { item in
                 SeedPickerSheet(item: item) { message, isCustom in
-                    // Trigger the seed drop animation immediately (optimistic)
-                    seedAnimationWorkoutID = item.id
-                    // Send to CloudKit in background — background updates when data returns
                     Task {
-                        await socialService.sendSeed(
-                            to: item.id,
-                            recipientID: item.userID,
-                            message: message,
-                            isCustom: isCustom
-                        )
+                        if await socialService.sendSeed(
+                            to: item.id, recipientID: item.userID, message: message, isCustom: isCustom
+                        ) {
+                            seedAnimationWorkoutID = item.id
+                        }
                     }
                 }
+            }
+            .navigationDestination(isPresented: $showsNetwork) {
+                network
             }
             .navigationDestination(for: String.self) { userID in
                 FriendProfileView(userID: userID)
@@ -262,7 +268,48 @@ struct SocialFeedView: View {
     }
 
     private var groveSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let weeks = weekByUser
+        let dates = lastWorkoutByUser
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("This week").font(.headline)
+                Spacer()
+                Button { showsNetwork = true } label: {
+                    Label("View Grove", systemImage: "tree.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                .tint(Color.groveInk)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 9) {
+                    Button { showsNetwork = true } label: {
+                        WeekPortrait(name: "You", photo: user?.profileImageData, week: userWeek,
+                                     active: userTrainedToday)
+                    }
+                    ForEach(socialService.friends) { friend in
+                        Button { selectedProfileUserID = friend.id } label: {
+                            WeekPortrait(name: friend.displayName, photo: friend.profileImageData,
+                                         week: weeks[friend.id],
+                                         active: dates[friend.id].map(Calendar.current.isDateInToday) ?? false)
+                        }
+                    }
+                }
+                .padding(.vertical, 3)
+            }
+            .buttonStyle(.plain)
+            if !socialService.friends.isEmpty {
+                Text(weeklyRecap).font(.caption.weight(.semibold))
+            }
+        }
+        .foregroundStyle(Color.groveInk)
+    }
+
+    private var network: some View {
+        ZStack {
+            SocialMeadow(immersive: true).ignoresSafeArea()
             GroveNetworkView(
                 connections: socialService.rootConnections,
                 friends: socialService.friends,
@@ -281,15 +328,12 @@ struct SocialFeedView: View {
                     selectedConnection = connection
                 }
             )
-
-            if !socialService.friends.isEmpty {
-                Text(weeklyRecap)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(Color.groveSage)
-                    .padding(.horizontal, 4)
-            }
         }
+        .navigationTitle("Our grove")
+        .scrollEdgeEffectHidden(true, for: .top)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
     }
 
     // MARK: - Feed List
@@ -349,7 +393,7 @@ struct SocialFeedView: View {
                     Text(title)
                         .font(.subheadline)
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.groveTextSecondary)
+                        .foregroundStyle(Color.groveInk)
                         .padding(.top, 6)
                         .accessibilityAddTraits(.isHeader)
                 case .caughtUp(let since, let nothingNew):
@@ -371,11 +415,11 @@ struct SocialFeedView: View {
             }
             .font(.subheadline)
             .fontWeight(.medium)
-            .foregroundStyle(Color.groveSage)
+            .foregroundStyle(Color.groveAccent)
             if nothingNew {
                 Text("Nothing new since \(since.formatted(.relative(presentation: .named)))")
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
         }
         .frame(maxWidth: .infinity)
@@ -391,19 +435,19 @@ struct SocialFeedView: View {
                      ? "That's everything from the last \(days) days"
                      : "That's every post in your grove")
                     .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
+                    .foregroundStyle(Color.groveNeutral)
             }
             if socialService.feedHasOlderPosts {
                 Button {
                     Task { await socialService.loadOlderFeed() }
                 } label: {
                     if socialService.isLoadingOlderFeed {
-                        ProgressView()
+                        SwiftUI.ProgressView()
                     } else {
                         Text("Show older")
                             .font(.subheadline)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.groveSage)
+                            .foregroundStyle(Color.groveAccent)
                     }
                 }
                 .disabled(socialService.isLoadingOlderFeed)
@@ -430,29 +474,17 @@ struct SocialFeedView: View {
                 selectedProfileUserID = item.userID
             },
             onWater: {
-                Task {
-                    let generator = UIImpactFeedbackGenerator(style: .light)
-                    generator.impactOccurred()
-                    _ = await socialService.sendWater(to: item.id, recipientID: item.userID)
-                }
+                await socialService.sendWater(to: item.id, recipientID: item.userID)
             },
-            onSeed: {
-                selectedSeedItem = item
-            },
+            onSeed: { selectedSeedItem = item },
             onSunlight: {
-                Task {
-                    let generator = UIImpactFeedbackGenerator(style: .medium)
-                    generator.impactOccurred()
-                    if let myWorkout = await socialService.myLatestSharedWorkoutRecordName() {
-                        _ = await socialService.sendSunlight(
-                            to: item.id,
-                            recipientID: item.userID,
-                            fromWorkoutRecordName: myWorkout
-                        )
-                    } else {
-                        showSunlightUnavailableAlert = true
-                    }
+                guard let source = await socialService.myLatestSharedWorkoutRecordName() else {
+                    showSunlightUnavailableAlert = true
+                    return false
                 }
+                return await socialService.sendSunlight(
+                    to: item.id, recipientID: item.userID, fromWorkoutRecordName: source
+                )
             }
         )
         .onTapGesture {
@@ -490,14 +522,15 @@ struct SocialFeedView: View {
                 .foregroundStyle(.secondary)
             Text("iCloud Required")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Text("Sign in to iCloud in Settings to use social features.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 60)
+        .padding(32)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var offlineView: some View {
@@ -507,7 +540,7 @@ struct SocialFeedView: View {
                 .foregroundStyle(.secondary)
             Text("You're Offline")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Text("Connect to the internet to see friends and activity.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -523,13 +556,14 @@ struct SocialFeedView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
-                    .background(Color.groveSage)
+                    .background(Color.groveFill)
                     .clipShape(Capsule())
             }
             .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        .padding(32)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var noActivityView: some View {
@@ -539,14 +573,15 @@ struct SocialFeedView: View {
                 .foregroundStyle(.secondary)
             Text("No Shared Workouts Yet")
                 .font(.headline)
-                .foregroundStyle(Color.groveText)
+                .foregroundStyle(Color.groveInk)
             Text("When anyone in your grove shares a workout, it shows up here.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        .padding(32)
+        .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -554,4 +589,106 @@ struct SocialFeedView: View {
     SocialFeedView()
         .environment(SocialPreviewData.socialService)
         .modelContainer(.preview)
+}
+
+private struct WeekPortrait: View {
+    let name: String
+    let photo: Data?
+    let week: GroveWeekProgress?
+    let active: Bool
+
+    var body: some View {
+        VStack(spacing: 5) {
+            ZStack {
+                Circle().fill(.thinMaterial)
+                if let photo, let image = UIImage(data: photo) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: 48, height: 48).clipShape(Circle())
+                } else {
+                    Text(name.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined())
+                        .font(.headline)
+                }
+            }
+            .frame(width: 48, height: 48)
+            .padding(4)
+            .overlay {
+                Circle().stroke(.white.opacity(0.48), lineWidth: 3)
+                if let week, let target = week.target, target > 0 {
+                    Circle().trim(from: 0, to: min(1, CGFloat(week.trained) / CGFloat(target)))
+                        .stroke(Color.groveAccent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if active {
+                    Image(systemName: "leaf.fill").font(.caption2)
+                        .foregroundStyle(.white).padding(4)
+                        .background(LandscapePalette.pasture.action, in: Circle())
+                        .shadow(color: .green.opacity(0.55), radius: 4)
+                }
+            }
+            Text(name.split(separator: " ").first.map(String.init) ?? name)
+                .font(.caption.weight(.medium)).lineLimit(1)
+        }
+        .frame(width: 66)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityValue("\(week?.trained ?? 0) training days this week" +
+                            (week?.target.map { " of \($0)" } ?? "") + (active ? ", trained today" : ""))
+    }
+}
+
+private struct SocialMeadow: View {
+    var immersive = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        let sky = LandscapePalette.pasture.sky.mix(with: .black, by: dark ? 0.48 : 0)
+        GeometryReader { proxy in
+            let rise: CGFloat = immersive ? 0 : 190
+            let height = immersive ? proxy.size.height : 535
+            ZStack(alignment: .top) {
+                MeadowLawn()
+                    .overlay {
+                        Rectangle().fill(dark ? Color.black.opacity(0.30) : Color.white.opacity(0.48))
+                            .padding(.bottom, -400)
+                    }
+                ZStack {
+                    Image("Pasture").resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: height).clipped()
+                        .saturation(1.18)
+                        .colorMultiply(dark ? Color(red: 0.63, green: 0.72, blue: 0.69) : .white)
+                    LinearGradient(stops: [
+                        .init(color: sky, location: 0),
+                        .init(color: sky, location: 0.30),
+                        .init(color: sky.mix(with: .white, by: dark ? 0.10 : 0.52), location: 0.51),
+                        .init(color: .clear, location: 0.55)
+                    ], startPoint: .top, endPoint: .bottom)
+                    RadialGradient(stops: [
+                        .init(color: .white, location: 0),
+                        .init(color: .white, location: 0.042),
+                        .init(color: Color(red: 1, green: 0.90, blue: 0.66).opacity(0.67), location: 0.09),
+                        .init(color: .white.opacity(0.16), location: 0.5),
+                        .init(color: .clear, location: 1)
+                    ], center: UnitPoint(x: 0.78, y: immersive ? 0.27 : 0.25),
+                       startRadius: 0, endRadius: proxy.size.width * 0.46)
+                    .blendMode(.screen)
+                    if !immersive {
+                        LinearGradient(colors: [.clear, dark ? .black.opacity(0.68) : .white.opacity(0.72)],
+                                       startPoint: UnitPoint(x: 0.5, y: 0.42), endPoint: UnitPoint(x: 0.5, y: 0.62))
+                    }
+                }
+                .frame(height: height)
+                .mask {
+                    LinearGradient(stops: [.init(color: .black, location: immersive ? 0.76 : 0.6),
+                                           .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                }
+                .background(alignment: .top) { sky.frame(height: 450).offset(y: -450) }
+                .offset(y: -rise)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
