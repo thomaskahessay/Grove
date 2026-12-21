@@ -11,7 +11,34 @@ struct CardSceneBackgroundView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
+    @Environment(\.groveTheme) private var theme
+
     var body: some View {
+        if theme == .classic {
+            let growth = CardGrowthState(from: interactions, audience: audienceSize)
+            let height: CGFloat = compact ? 116 : Self.openSpace
+            Color.groveCardBackground
+                .overlay(alignment: .top) {
+                    ZStack {
+                        LinearGradient(colors: [.clear, Color.groveSage.opacity(growth.soilMoisture * 0.15)],
+                                       startPoint: .top, endPoint: .bottom)
+                        StreakPlantView(streak: growth.meadowStage.minStreak, size: height,
+                                        showLabel: false, trainedToday: growth.bloomProgress > 0,
+                                        isAnimated: false)
+                            .id(growth.meadowStage)
+                        feedback
+                    }
+                    .frame(height: height)
+                    .padding(.top, compact ? 0 : 64)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: growth)
+                }
+                .allowsHitTesting(false)
+        } else {
+            meadow
+        }
+    }
+
+    @ViewBuilder private var meadow: some View {
         let dark = scheme == .dark
         let height: CGFloat = compact ? 136 : Self.openSpace + 100
         let growth = CardGrowthState(from: interactions, audience: audienceSize)
@@ -20,7 +47,7 @@ struct CardSceneBackgroundView: View {
             let start = height * 0.72 / total
             let end = height * 0.96 / total
             ZStack(alignment: .top) {
-                Image("MeadowGrass")
+                Image(uiImage: PaintedField.grass)
                     .resizable()
                     .scaledToFill()
                     .frame(width: proxy.size.width, height: total)
@@ -28,7 +55,7 @@ struct CardSceneBackgroundView: View {
                     .saturation(0.75)
                 CardSceneRenderer(growth: growth)
                     .frame(height: height)
-                    .overlay { feedback(stage: growth.meadowStage) }
+                    .overlay { feedback }
                     .mask {
                         // Let grass meet grass below the roots, keeping the sky intact.
                         LinearGradient(stops: [
@@ -59,10 +86,10 @@ struct CardSceneBackgroundView: View {
         .allowsHitTesting(false)
     }
 
-    @ViewBuilder private func feedback(stage: PlantStage) -> some View {
+    @ViewBuilder private var feedback: some View {
         if !reduceMotion {
             switch reaction {
-            case .water: WaterTapAnimation(stage: stage) { reaction = nil }
+            case .water: WaterTapAnimation { reaction = nil }
             case .seed: SeedTapAnimation { reaction = nil }
             case .sunlight: SunlightTapAnimation { reaction = nil }
             case nil: EmptyView()

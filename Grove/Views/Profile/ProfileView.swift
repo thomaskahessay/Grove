@@ -25,6 +25,7 @@ enum AppearanceMode: String, CaseIterable {
 }
 
 struct ProfileView: View {
+    @Environment(\.groveTheme) private var theme
     @Query private var users: [User]
     @Query private var templates: [WorkoutTemplate]
     @Environment(\.modelContext) private var modelContext
@@ -80,10 +81,9 @@ struct ProfileView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    Color.clear
-                        .aspectRatio(MeadowScene.heroRatio, contentMode: .fit)
+                    PlantHero(stage: user?.landscapeStage ?? .seed, style: user?.plantStyle ?? .default,
+                              wilted: user?.isStreakWilted ?? false, size: 150, meadowInset: 44)
                         .padding(.horizontal, -pageInset)
-                        .padding(.bottom, -44)
                         .accessibilityHidden(true)
                     profileHeader
                     statsCard
@@ -109,7 +109,8 @@ struct ProfileView: View {
                                 } == true)
                 }
             }
-            .environment(\.landscapePalette, .meadow(user?.landscapeStage ?? .seed))
+            .background(Color.groveCanvas.ignoresSafeArea())
+            .environment(\.landscapePalette, theme.palette(for: user?.landscapeStage ?? .seed))
             .toolbarBackground(.hidden, for: .navigationBar)
             .scrollEdgeEffectStyle(.soft, for: .top)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
@@ -196,8 +197,8 @@ struct ProfileView: View {
                         .font(.subheadline)
                 }
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.9), radius: 3, y: 1)
+                .foregroundStyle(theme.heroText)
+                .shadow(color: theme.heroShadow.opacity(0.9), radius: 3, y: 1)
             }
         }
         .frame(maxWidth: .infinity)

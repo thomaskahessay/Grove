@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct WeeklyPlanView: View {
+    @Environment(\.landscapePalette) private var palette
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Query private var allPlans: [WorkoutPlan]
@@ -96,14 +97,14 @@ struct WeeklyPlanView: View {
                             }
                         }
                     }
-                    .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 20))
+                    .meadowPanel(radius: 20)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
 
                     Spacer(minLength: 40)
                 }
             }
-            .groveNavigationBackdrop()
+            .groveNavigationBackdrop(showsHorizon: true)
             .navigationTitle("Plan My Week")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -134,14 +135,14 @@ struct WeeklyPlanView: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.headline)
-                    .foregroundStyle(Color.groveAccent)
+                    .foregroundStyle(palette.accent)
             }
 
             Spacer()
 
             Text(weekLabel)
                 .font(.headline)
-                .foregroundStyle(Color.groveInk)
+                .foregroundStyle(palette.text)
 
             Spacer()
 
@@ -152,7 +153,7 @@ struct WeeklyPlanView: View {
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.headline)
-                    .foregroundStyle(Color.groveAccent)
+                    .foregroundStyle(palette.accent)
             }
         }
     }
@@ -161,6 +162,7 @@ struct WeeklyPlanView: View {
 // MARK: - Week Day Row
 
 struct WeekDayRow: View {
+    @Environment(\.landscapePalette) private var palette
     let date: Date
     let plan: WorkoutPlan?
     let isToday: Bool
@@ -216,10 +218,10 @@ struct WeekDayRow: View {
     private var statusColor: Color {
         guard let plan = plan else { return .clear }
         switch plan.status {
-        case .completed: return Color.groveAccent
+        case .completed: return palette.accent
         case .incomplete: return Color.groveMutedRust
-        case .rest: return Color.groveNeutral
-        case .planned: return Color.groveSky.opacity(0.6)
+        case .rest: return palette.neutral
+        case .planned: return palette.secondary.opacity(0.6)
         }
     }
 
@@ -230,12 +232,12 @@ struct WeekDayRow: View {
                 Text(dayName.uppercased())
                     .font(.caption2)
                     .fontWeight(.medium)
-                    .foregroundStyle(isToday ? Color.groveAccent : .secondary)
+                    .foregroundStyle(isToday ? palette.accent : .secondary)
 
                 Text(dayNumber)
                     .font(.title3)
                     .fontWeight(isToday ? .bold : .medium)
-                    .foregroundStyle(isToday ? Color.groveAccent : Color.groveInk)
+                    .foregroundStyle(isToday ? palette.accent : palette.text)
             }
             .frame(width: 44)
 
@@ -244,11 +246,11 @@ struct WeekDayRow: View {
                 Text("Today")
                     .font(.caption2)
                     .fontWeight(.bold)
-                    .foregroundStyle(Color.groveAccent)
+                    .foregroundStyle(palette.accent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Color.groveAccent.opacity(0.10), in: Capsule())
-                    .overlay { Capsule().strokeBorder(Color.groveAccent.opacity(0.45)) }
+                    .background(palette.accent.opacity(0.10), in: Capsule())
+                    .overlay { Capsule().strokeBorder(palette.accent.opacity(0.45)) }
             }
 
             // Plan description
@@ -256,7 +258,7 @@ struct WeekDayRow: View {
                 Text(planDescription)
                     .font(.body)
                     .fontWeight(plan != nil ? .medium : .regular)
-                    .foregroundStyle(plan != nil ? Color.groveInk : .secondary)
+                    .foregroundStyle(plan != nil ? palette.text : .secondary)
 
                 if let plan = plan, plan.isRestDay {
                     Text("Recovery day")

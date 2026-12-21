@@ -25,10 +25,7 @@ struct CardSceneRenderer: View {
         let dark = scheme == .dark
         GeometryReader { proxy in
             ZStack {
-                Image(stage.landscapeAsset)
-                    .resizable()
-                    .scaledToFill()
-                    .overlay { MeadowSky(stage: stage) }
+                PaintedGarden(stage: stage)
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .id(stage.rawValue)
                     .transition(.opacity)

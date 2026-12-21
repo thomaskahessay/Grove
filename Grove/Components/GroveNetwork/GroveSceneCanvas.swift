@@ -10,10 +10,16 @@ struct GroveSceneCanvas: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.groveTheme) private var theme
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
+                if theme == .classic {
+                    drawGroundBand(context: context, size: size)
+                    drawGrassTufts(context: context, size: size, time: time)
+                }
                 drawRootConnections(context: context, size: size, time: time)
                 if userStage >= .tree && !isWilted {
                     drawParticles(context: context, size: size, time: time)
@@ -49,6 +55,90 @@ struct GroveSceneCanvas: View {
             startDY = segment.endDY
         }
         return groundY + startDY
+    }
+
+    private static func groundEdge(width: CGFloat, groundY: CGFloat) -> Path {
+        var path = Path()
+        var startX: CGFloat = 0
+        path.move(to: CGPoint(x: 0, y: groundY + groundStartDY))
+        for segment in groundSegments {
+            path.addQuadCurve(
+                to: CGPoint(x: width * segment.endX, y: groundY + segment.endDY),
+                control: CGPoint(x: width * (startX + segment.endX) / 2, y: groundY + segment.controlDY)
+            )
+            startX = segment.endX
+        }
+        return path
+    }
+
+    private func drawGroundBand(context: GraphicsContext, size: CGSize) {
+        // Organic curved top edge
+        var groundPath = Self.groundEdge(width: size.width, groundY: groundY)
+        groundPath.addLine(to: CGPoint(x: size.width, y: size.height))
+        groundPath.addLine(to: CGPoint(x: 0, y: size.height))
+        groundPath.closeSubpath()
+
+        let soilGradient = Gradient(stops: [
+            .init(color: Color.groveWarmSand.opacity(0.18), location: 0),
+            .init(color: Color.groveWarmSand.opacity(0.08), location: 0.5),
+            .init(color: Color.groveWarmSand.opacity(0.03), location: 1.0),
+        ])
+
+        context.fill(
+            groundPath,
+            with: .linearGradient(soilGradient, startPoint: CGPoint(x: 0, y: groundY), endPoint: CGPoint(x: 0, y: size.height))
+        )
+
+        // Ground line accent
+        context.stroke(Self.groundEdge(width: size.width, groundY: groundY),
+                       with: .color(Color.groveWarmSand.opacity(0.3)), lineWidth: 1.5)
+    }
+
+    // MARK: - Grass Tufts
+
+    private func drawGrassTufts(context: GraphicsContext, size: CGSize, time: Double) {
+        let grassColor = Color(red: 0.48, green: 0.62, blue: 0.38)
+        let grassLight = Color(red: 0.55, green: 0.70, blue: 0.42)
+        let sway = CGFloat(sin(time * 1.2) * 2)
+
+        let tuftCount = 10
+        for i in 0..<tuftCount {
+            let t = CGFloat(i) / CGFloat(tuftCount - 1)
+            let x = size.width * 0.05 + t * size.width * 0.9
+            // Offset y slightly to follow ground curve
+            let groundOffset = sin(Double(t) * .pi * 2) * 3
+            let baseY = groundY + CGFloat(groundOffset)
+
+            let tuftHeight: CGFloat = 8 + CGFloat(i % 3) * 3
+            let lean = sway * (0.5 + CGFloat(i % 2) * 0.5)
+
+            // Left blade
+            var blade1 = Path()
+            blade1.move(to: CGPoint(x: x - 2, y: baseY))
+            blade1.addQuadCurve(
+                to: CGPoint(x: x - 4 + lean * 0.6, y: baseY - tuftHeight),
+                control: CGPoint(x: x - 5 + lean * 0.3, y: baseY - tuftHeight * 0.5)
+            )
+            context.stroke(blade1, with: .color(grassColor.opacity(0.5)), lineWidth: 1.2)
+
+            // Center blade (tallest)
+            var blade2 = Path()
+            blade2.move(to: CGPoint(x: x, y: baseY))
+            blade2.addQuadCurve(
+                to: CGPoint(x: x + lean * 0.8, y: baseY - tuftHeight * 1.3),
+                control: CGPoint(x: x + lean * 0.4, y: baseY - tuftHeight * 0.6)
+            )
+            context.stroke(blade2, with: .color(grassLight.opacity(0.6)), lineWidth: 1.0)
+
+            // Right blade
+            var blade3 = Path()
+            blade3.move(to: CGPoint(x: x + 2, y: baseY))
+            blade3.addQuadCurve(
+                to: CGPoint(x: x + 5 + lean * 0.5, y: baseY - tuftHeight * 0.8),
+                control: CGPoint(x: x + 4 + lean * 0.2, y: baseY - tuftHeight * 0.4)
+            )
+            context.stroke(blade3, with: .color(grassColor.opacity(0.4)), lineWidth: 1.0)
+        }
     }
 
     // MARK: - Root Connections

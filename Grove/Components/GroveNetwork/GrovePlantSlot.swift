@@ -16,6 +16,7 @@ enum GroveActivity {
 }
 
 struct GrovePlantSlot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     let streak: Int
     let isWilted: Bool
@@ -32,25 +33,35 @@ struct GrovePlantSlot: View {
     /// Where the plant's base sits in its frame (the renderer's ground line).
     static let baseFraction: CGFloat = 0.86
 
+    @Environment(\.groveTheme) private var theme
+
     var body: some View {
         // The slot's frame is just the plant, so the layout can stand its base on the
         // strip's ground line; the name hangs below in the soil.
         let stage = isWilted ? wiltedAtStage : PlantStage.from(streak: streak)
         let height = plantSize * (0.42 + Double(stage.rawValue) * 0.046)
-        ZStack(alignment: .bottom) {
-            Ellipse()
-                .fill(.black.opacity(0.32))
-                .frame(width: height * 0.7, height: 7)
-                .blur(radius: 3)
-            GroveSpecimen(stage: stage)
-                .frame(width: plantSize, height: height)
-                .scaleEffect(x: style.seed.isMultiple(of: 2) ? 1 : -1, y: 1)
-                .saturation(isWilted ? 0.1 : 1)
-                .brightness(scheme == .dark ? -0.16 : 0)
-                .shadow(color: activity == .today ? .yellow.opacity(0.65) : .clear, radius: 6)
+        Group {
+            if theme == .classic {
+                StreakPlantView(streak: streak, isWilted: isWilted, wiltedAtStage: wiltedAtStage,
+                                style: style, size: plantSize, showLabel: false, showsGround: false,
+                                trainedToday: activity == .today, isAnimated: !reduceMotion)
+            } else {
+                ZStack(alignment: .bottom) {
+                    Ellipse()
+                        .fill(.black.opacity(0.32))
+                        .frame(width: height * 0.7, height: 7)
+                        .blur(radius: 3)
+                    GroveSpecimen(stage: stage)
+                        .frame(width: plantSize, height: height)
+                        .scaleEffect(x: style.seed.isMultiple(of: 2) ? 1 : -1, y: 1)
+                        .saturation(isWilted ? 0.1 : 1)
+                        .brightness(scheme == .dark ? -0.16 : 0)
+                        .shadow(color: activity == .today ? .yellow.opacity(0.65) : .clear, radius: 6)
+                }
+                .frame(width: plantSize, height: plantSize, alignment: .bottom)
+                .offset(y: -plantSize * (1 - Self.baseFraction))
+            }
         }
-        .frame(width: plantSize, height: plantSize, alignment: .bottom)
-        .offset(y: -plantSize * (1 - Self.baseFraction))
         // Quiet plants fade (the plant's own art handles wilting).
         .saturation(activity == .quiet ? 0.35 : 1)
         .opacity(activity == .quiet ? 0.85 : 1)

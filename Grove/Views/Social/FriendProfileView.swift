@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct FriendProfileView: View {
+    @Environment(\.groveTheme) private var theme
     let userID: String
 
     @Environment(CloudKitSocialService.self) private var socialService
@@ -96,15 +97,22 @@ struct FriendProfileView: View {
     private func backgroundPlant(_ profile: CKFriendProfile) -> some View {
         let size = screenSize.width * 1.7
         let groundY = screenSize.height - 90
-        return StreakPlantView(
-            streak: profile.currentStreak,
-            style: PlantStyle(identity: profile.id),
-            size: size,
-            showLabel: false,
-            isAnimated: false
-        )
-        // The renderer's ground line sits at ~86% of the canvas.
-        .offset(y: groundY - size * 0.86)
+        return Group {
+            if theme == .meadow {
+                GroveSpecimen(stage: .from(streak: profile.currentStreak))
+                    .frame(width: screenSize.width * 0.92, height: groundY)
+            } else {
+                StreakPlantView(
+                    streak: profile.currentStreak,
+                    style: PlantStyle(identity: profile.id),
+                    size: size,
+                    showLabel: false,
+                    isAnimated: false
+                )
+                // The renderer's ground line sits at ~86% of the canvas.
+                .offset(y: groundY - size * 0.86)
+            }
+        }
         .frame(width: screenSize.width, height: screenSize.height, alignment: .top)
         .clipped()
         .opacity(0.22)

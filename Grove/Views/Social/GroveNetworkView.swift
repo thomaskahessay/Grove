@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GroveNetworkView: View {
+    @Environment(\.groveTheme) private var theme
     @State private var focus: String?
     let connections: [RootConnection]
     let friends: [CKFriendProfile]
@@ -30,7 +31,8 @@ struct GroveNetworkView: View {
                 let layout = GroveLayoutEngine.compute(
                     containerSize: geo.size,
                     friends: friends,
-                    connections: connections
+                    connections: connections,
+                    staggerDepth: theme == .meadow
                 )
                 let needsScroll = layout.totalWidth > geo.size.width
 

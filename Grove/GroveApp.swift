@@ -123,6 +123,7 @@ struct GroveApp: App {
         PRDetectionService.fixExistingPRReps(context: context)
     }
 
+    @AppStorage(GroveTheme.storageKey) private var theme = GroveTheme.classic
     @State private var workoutSessionManager = WorkoutSessionManager()
     @State private var pendingTemplate: SharedTemplate?
     @Environment(\.scenePhase) private var scenePhase
@@ -145,7 +146,6 @@ struct GroveApp: App {
 
     private var mainContent: some View {
         ContentView()
-            .tint(Color.groveAccent)
             .environment(workoutSessionManager)
             .environment(socialService)
     }
@@ -161,6 +161,9 @@ struct GroveApp: App {
                 .sheet(item: $pendingTemplate) { template in
                     TemplateImportSheet(sharedTemplate: template)
                 }
+                .tint(theme == .classic ? Color.groveSage : LandscapePalette.pasture.accent)
+                .environment(\.landscapePalette, theme == .classic ? .classic : .pasture)
+                .environment(\.groveTheme, theme)
         }
         .modelContainer(modelContainer)
         .onChange(of: scenePhase) { _, newPhase in

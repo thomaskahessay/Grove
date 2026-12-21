@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct CreatineCalendarSheet: View {
+    @Environment(\.landscapePalette) private var palette
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Query private var creatineLogs: [CreatineLog]
@@ -52,24 +53,24 @@ struct CreatineCalendarSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                VStack(spacing: 18) {
+            ScrollView {
+                VStack(spacing: 10) {
                     monthHeader
                     weekdayHeader
                     calendarGrid
                 }
-                .padding(.vertical, 16)
-                .background(Color.grovePanel, in: RoundedRectangle(cornerRadius: 20))
-                Spacer()
+                .padding(.horizontal, 16)
+                .padding(.top, 18)
+                .padding(.bottom, 8)
             }
-            .padding()
-            .groveNavigationBackdrop()
+            .scrollBounceBehavior(.basedOnSize)
+            .groveNavigationBackdrop(showsHorizon: true)
             .navigationTitle("Creatine History")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
-                        .foregroundStyle(Color.groveAccent)
+                        .foregroundStyle(palette.accent)
                 }
             }
         }
@@ -82,18 +83,21 @@ struct CreatineCalendarSheet: View {
             Button { shiftMonth(-1) } label: {
                 Image(systemName: "chevron.left")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.groveAccent)
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
+            .accessibilityLabel("Previous month")
 
             Spacer()
 
             VStack(spacing: 2) {
                 Text(monthName)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.groveInk)
+                    .foregroundStyle(palette.text)
                 Text("\(loggedCountThisMonth)/\(daysInMonth) days")
                     .font(.caption)
-                    .foregroundStyle(Color.groveNeutral)
+                    .foregroundStyle(palette.neutral)
             }
 
             Spacer()
@@ -101,11 +105,14 @@ struct CreatineCalendarSheet: View {
             Button { shiftMonth(1) } label: {
                 Image(systemName: "chevron.right")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(canGoForward ? Color.groveAccent : Color.groveAccent.opacity(0.3))
+                    .foregroundStyle(canGoForward ? palette.accent : palette.accent.opacity(0.3))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
+            .accessibilityLabel("Next month")
             .disabled(!canGoForward)
         }
-        .padding(.horizontal, 4)
+        .frame(maxWidth: 310)
     }
 
     // MARK: - Weekday Header
@@ -115,7 +122,7 @@ struct CreatineCalendarSheet: View {
             ForEach(Array(daySymbols.enumerated()), id: \.offset) { _, symbol in
                 Text(symbol)
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(Color.groveNeutral)
+                    .foregroundStyle(palette.neutral)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -124,7 +131,7 @@ struct CreatineCalendarSheet: View {
     // MARK: - Calendar Grid
 
     private var calendarGrid: some View {
-        LazyVGrid(columns: columns, spacing: 8) {
+        LazyVGrid(columns: columns, spacing: 4) {
             // Leading blank cells
             ForEach((0..<max(firstWeekday, 0)).map { "blank-\($0)" }, id: \.self) { _ in
                 Color.clear.frame(height: 40)
@@ -145,11 +152,11 @@ struct CreatineCalendarSheet: View {
                         .frame(width: 40, height: 40)
                         .background(
                             Circle()
-                                .fill(isLogged ? Color.groveFill : Color.clear)
+                                .fill(isLogged ? palette.fill : Color.clear)
                         )
                         .overlay(
                             Circle()
-                                .stroke(date == today ? Color.groveAccent.opacity(0.5) : Color.clear, lineWidth: 2)
+                                .stroke(date == today ? palette.accent.opacity(0.5) : Color.clear, lineWidth: 2)
                         )
                 }
                 .disabled(isFuture)
@@ -160,9 +167,9 @@ struct CreatineCalendarSheet: View {
     // MARK: - Helpers
 
     private func dayTextColor(isLogged: Bool, isFuture: Bool) -> Color {
-        if isFuture { return Color.groveNeutral.opacity(0.4) }
+        if isFuture { return palette.neutral.opacity(0.4) }
         if isLogged { return .white }
-        return Color.groveInk
+        return palette.text
     }
 
     private var canGoForward: Bool {

@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ExerciseLibraryView: View {
+    @Environment(\.landscapePalette) private var palette
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
 
@@ -66,6 +67,7 @@ struct ExerciseLibraryView: View {
                         ForEach(exercises) { exercise in
                             ExerciseRowView(exercise: exercise)
                         }
+                        .listRowBackground(palette.panel)
                     } header: {
                         HStack {
                             Image(systemName: iconName(for: muscleGroup))

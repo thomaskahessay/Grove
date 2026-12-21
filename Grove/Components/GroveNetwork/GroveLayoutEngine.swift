@@ -21,7 +21,8 @@ struct GroveLayoutEngine {
     @MainActor static func compute(
         containerSize: CGSize,
         friends: [CKFriendProfile],
-        connections: [RootConnection]
+        connections: [RootConnection],
+        staggerDepth: Bool = true
     ) -> GroveLayout {
         let viewportWidth = containerSize.width
         let height = containerSize.height
@@ -96,7 +97,7 @@ struct GroveLayoutEngine {
             let distFromCenter = abs(x - centerX) / max(totalWidth / 2, 1)
             let distant = (index / 2).isMultiple(of: 2)
             let size = friendSize * (distant ? 0.86 : 1)
-            let y = surface(x) - (distant ? height * 0.044 : 0) - size * (GrovePlantSlot.baseFraction - 0.5)
+            let y = surface(x) - (staggerDepth && distant ? height * 0.044 : 0) - size * (GrovePlantSlot.baseFraction - 0.5)
 
             // Farther friends slightly dimmer
             let opacity = 1.0 - distFromCenter * 0.12

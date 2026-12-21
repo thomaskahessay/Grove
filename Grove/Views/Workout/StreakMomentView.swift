@@ -10,6 +10,7 @@ struct StreakMomentData {
 }
 
 struct StreakMomentView: View {
+    @Environment(\.groveTheme) private var theme
     let data: StreakMomentData
     var onDismiss: () -> Void
 
@@ -26,14 +27,19 @@ struct StreakMomentView: View {
             Spacer()
 
             // Plant
-            StreakPlantView(
-                streak: data.streak,
-                style: data.style,
-                size: 250,
-                showLabel: false,
-                animateStageUp: data.isStageUp,
-                animateCelebration: !data.isStageUp
-            )
+            if theme == .meadow {
+                GroveLandscape(stage: data.currentStage, isWilted: data.isWilted, celebrating: true)
+                    .frame(height: 250)
+            } else {
+                StreakPlantView(
+                    streak: data.streak,
+                    style: data.style,
+                    size: 250,
+                    showLabel: false,
+                    animateStageUp: data.isStageUp,
+                    animateCelebration: !data.isStageUp
+                )
+            }
 
             // Streak title
             Text("\(data.streak)-day streak")

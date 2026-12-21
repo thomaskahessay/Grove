@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(CloudKitSocialService.self) private var socialService
     @Environment(CoachMarkManager.self) private var coachMarkManager
     @Environment(WorkoutSessionManager.self) private var sessionManager
+    @AppStorage(GroveTheme.storageKey) private var theme = GroveTheme.classic
     @AppStorage("appearanceMode") private var appearanceMode: String = AppearanceMode.system.rawValue
     @AppStorage(WorkoutSessionManager.restTimerEnabledKey) private var restTimerEnabled = true
 
@@ -23,33 +24,39 @@ struct SettingsView: View {
 
     private var user: User? { users.first }
 
-    private var selectedMode: AppearanceMode {
-        AppearanceMode(rawValue: appearanceMode) ?? .system
-    }
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var editingName: Bool
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     }
 
     var body: some View {
-        List {
-            Group {
-                profilePhotoSection
-                accountSection
-                preferencesSection
-                trainingPlanSection
-                sharingSection
-                if !socialService.hiddenUserNames.isEmpty {
-                    hiddenPeopleSection
-                }
-                linksSection
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if let user { profileCard(user) }
                 appearanceSection
-                dataSection
-                appInfoSection
+                settingsCards {
+                    preferencesSection
+                    trainingPlanSection
+                    sharingSection
+                    if !socialService.hiddenUserNames.isEmpty {
+                        hiddenPeopleSection
+                    }
+                    linksSection
+                    dataSection
+                }
+                Text("Grove v\(appVersion)")
+                    .font(.caption)
+                    .foregroundStyle(Color.meadowSecondary)
+                    .frame(maxWidth: .infinity)
             }
-            .listRowBackground(Color.grovePanel)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 32)
         }
-        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .groveNavigationBackdrop()
         .tint(.groveAccent)
         .navigationTitle("Settings")
@@ -127,87 +134,87 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Profile Photo
-
-    private var profilePhotoSection: some View {
-        Section {
-            if let user = user {
-                HStack(spacing: 16) {
-                    Menu {
-                        Button {
-                            showingPhotoPicker = true
-                        } label: {
-                            Label("Choose from Library", systemImage: "photo.on.rectangle")
-                        }
-                        Button {
-                            showingCamera = true
-                        } label: {
-                            Label("Take Photo", systemImage: "camera")
-                        }
-                    } label: {
-                        ZStack(alignment: .bottomTrailing) {
-                            Circle()
-                                .fill(Color.groveAccent.opacity(0.15))
-                                .frame(width: 72, height: 72)
-                                .overlay {
-                                    if let data = user.profileImageData, let img = UIImage(data: data) {
-                                        Image(uiImage: img)
-                                            .resizable()
-                                            .scaledToFill()
-                                            .clipShape(Circle())
-                                    } else {
-                                        Text(initials(for: user))
-                                            .font(.title2)
-                                            .fontWeight(.semibold)
-                                            .foregroundStyle(Color.groveAccent)
-                                    }
-                                }
-
-                            Circle()
-                                .fill(Color.groveFill)
-                                .frame(width: 22, height: 22)
-                                .overlay {
-                                    Image(systemName: "camera.fill")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.white)
-                                }
-                                .offset(x: 2, y: 2)
-                        }
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Profile Photo")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                        Text("Tap to change")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+    // Preserve native control and section semantics while using the same panels as Profile.
+    private func settingsCards<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ForEach(sections: content()) { section in
+            VStack(alignment: .leading, spacing: 9) {
+                section.header
+                    .font(.headline)
+                    .foregroundStyle(Color.groveInk)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(section.content) { row in
+                        if row.id != section.content.first?.id { Divider() }
+                        row.frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(minHeight: 48)
+                            .padding(.vertical, 2)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 3)
+                .meadowPanel(radius: 18)
+                section.footer
+                    .font(.caption)
+                    .foregroundStyle(Color.meadowSecondary)
+                    .padding(.horizontal, 4)
             }
         }
     }
 
-    // MARK: - Account
-
-    private var accountSection: some View {
-        Section("Account") {
-            if let user = user {
-                HStack {
-                    Text("Name")
-                    Spacer()
-                    TextField("Your name", text: Binding(
-                        get: { user.displayName ?? "" },
-                        set: { user.displayName = $0.isEmpty ? nil : $0 }
-                    ))
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(.secondary)
+    private func profileCard(_ user: User) -> some View {
+        HStack(spacing: 16) {
+            Menu {
+                Button("Choose from Library", systemImage: "photo.on.rectangle") {
+                    showingPhotoPicker = true
                 }
+                Button("Take Photo", systemImage: "camera") { showingCamera = true }
+            } label: {
+                Circle()
+                    .fill(Color.groveAccent.opacity(0.16))
+                    .frame(width: 64, height: 64)
+                    .overlay {
+                        if let data = user.profileImageData, let image = UIImage(data: data) {
+                            Image(uiImage: image).resizable().scaledToFill().clipShape(Circle())
+                        } else {
+                            Text(initials(for: user)).font(.title2.weight(.semibold))
+                                .foregroundStyle(Color.groveInk)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "camera.fill")
+                            .font(.caption2).foregroundStyle(.white)
+                            .frame(width: 23, height: 23)
+                            .background(Color.groveFill, in: Circle())
+                    }
             }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Change profile photo")
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Display name").font(.subheadline).foregroundStyle(Color.groveNeutral)
+                TextField("Your name", text: Binding(
+                    get: { user.displayName ?? "" },
+                    set: { user.displayName = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.groveInk)
+                .focused($editingName)
+                .submitLabel(.done)
+                .accessibilityLabel("Display name")
+            }
+            Button { editingName.toggle() } label: {
+                Image(systemName: editingName ? "checkmark" : "pencil")
+                    .font(.body.weight(.medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(editingName ? "Finish editing" : "Edit display name")
         }
+        .padding(.vertical, 14)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .meadowPanel(radius: 20)
     }
 
     // MARK: - Preferences
@@ -215,12 +222,16 @@ struct SettingsView: View {
     private var preferencesSection: some View {
         Section {
             if let user = user {
-                Picker("Weight Units", selection: Binding(
-                    get: { user.preferredUnits },
-                    set: { user.preferredUnits = $0 }
-                )) {
-                    Text("lbs (Imperial)").tag(UnitSystem.imperial)
-                    Text("kg (Metric)").tag(UnitSystem.metric)
+                LabeledContent("Weight Units") {
+                    Picker("Weight Units", selection: Binding(
+                        get: { user.preferredUnits },
+                        set: { user.preferredUnits = $0 }
+                    )) {
+                        Text("lbs (Imperial)").tag(UnitSystem.imperial)
+                        Text("kg (Metric)").tag(UnitSystem.metric)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
                 }
 
                 Toggle("Track Creatine", isOn: Binding(
@@ -242,7 +253,7 @@ struct SettingsView: View {
         } header: {
             Text("Preferences")
         } footer: {
-            Text("When Rest Timer is off, completing a set won't start a countdown or send a rest-over alert.")
+            Text("Turn off Rest Timer to skip the countdown and alert after each set.")
         }
     }
 
@@ -266,7 +277,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                 }
-                .contentShape(Rectangle())
+                .settingsRowTarget()
             }
 
             Button {
@@ -285,7 +296,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                 }
-                .contentShape(Rectangle())
+                .settingsRowTarget()
             }
         }
     }
@@ -365,7 +376,7 @@ struct SettingsView: View {
     // MARK: - Links
 
     private var linksSection: some View {
-        Section {
+        Section("More") {
             Button {
                 if HealthKitManager.shared.isAuthorized {
                     if let url = URL(string: "x-apple-health://") {
@@ -384,25 +395,39 @@ struct SettingsView: View {
                         .foregroundStyle(Color.groveInk)
                     Spacer()
                     if isConnectingHealthKit {
-                        ProgressView()
+                        SwiftUI.ProgressView()
                     } else {
                         Text(healthKitStatusLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
+                .settingsRowTarget()
             }
+            .disabled(isConnectingHealthKit)
 
             NavigationLink {
                 NotificationSettingsView()
             } label: {
-                Label("Notifications", systemImage: "bell.fill")
+                HStack {
+                    Label("Notifications", systemImage: "bell.fill")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }
+                .foregroundStyle(Color.groveInk)
+                .settingsRowTarget()
             }
 
             NavigationLink {
                 AchievementsGalleryView()
             } label: {
-                Label("Achievements", systemImage: "trophy.fill")
+                HStack {
+                    Label("Achievements", systemImage: "trophy.fill")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }
+                .foregroundStyle(Color.groveInk)
+                .settingsRowTarget()
             }
 
             Button {
@@ -415,6 +440,7 @@ struct SettingsView: View {
                     Image(systemName: "questionmark.circle.fill")
                         .foregroundStyle(Color.groveAccent)
                 }
+                .settingsRowTarget()
             }
         }
     }
@@ -432,30 +458,73 @@ struct SettingsView: View {
     // MARK: - Appearance
 
     private var appearanceSection: some View {
-        Section("Appearance") {
-            ForEach(AppearanceMode.allCases, id: \.self) { mode in
-                Button {
-                    appearanceMode = mode.rawValue
-                } label: {
-                    HStack {
-                        Image(systemName: mode.icon)
-                            .foregroundStyle(mode == selectedMode ? Color.groveAccent : .secondary)
-                            .frame(width: 24)
-
-                        Text(mode.rawValue)
-                            .foregroundStyle(Color.groveInk)
-
-                        Spacer()
-
-                        if mode == selectedMode {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(Color.groveAccent)
-                                .fontWeight(.semibold)
-                        }
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Appearance").font(.headline).foregroundStyle(Color.groveInk)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 14) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    ForEach(GroveTheme.allCases, id: \.self) { option in
+                        themePreview(option)
                     }
                 }
+                Divider()
+                Picker("Color mode", selection: $appearanceMode) {
+                    ForEach(AppearanceMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue).tag(mode.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
             }
+            .padding(14)
+            .meadowPanel(radius: 20)
         }
+    }
+
+    private func themePreview(_ option: GroveTheme) -> some View {
+        let selected = option == theme
+        let shape = RoundedRectangle(cornerRadius: 14)
+        return Button { theme = option } label: {
+            VStack(spacing: 7) {
+                Color.clear
+                    .frame(height: 86)
+                    .overlay {
+                        if option == .classic {
+                            Color.groveBackground
+                            StreakPlantView(streak: PlantStage.tree.minStreak, size: 86,
+                                            showLabel: false, isAnimated: false)
+                        } else {
+                            PaintedGarden(stage: .tree, compact: false)
+                                .brightness(scheme == .dark ? -0.18 : 0)
+                        }
+                    }
+                    .clipShape(shape)
+                    .overlay {
+                        shape.strokeBorder(selected ? Color.groveAccent : Color.groveNeutral.opacity(0.18),
+                                           lineWidth: selected ? 2.5 : 0.75)
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark")
+                                .font(.caption2.bold())
+                                .foregroundStyle(.white)
+                                .frame(width: 20, height: 20)
+                                .background(LandscapePalette.pasture.action, in: Circle())
+                                .padding(6)
+                        }
+                    }
+                Text(option.rawValue)
+                    .font(.subheadline.weight(selected ? .semibold : .regular))
+                    .foregroundStyle(Color.groveInk)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(option.rawValue)
+        .accessibilityValue(option == .classic ? "Illustrated trees" : "Painted landscapes")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: - Data
@@ -475,24 +544,15 @@ struct SettingsView: View {
                 showingSignOutConfirm = true
             } label: {
                 Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                    .settingsRowTarget()
             }
 
             Button(role: .destructive) {
                 showingDeleteConfirm = true
             } label: {
                 Label("Delete Account", systemImage: "trash.fill")
+                    .settingsRowTarget()
             }
-        }
-    }
-
-    // MARK: - App Info
-
-    private var appInfoSection: some View {
-        Section {
-            Text("Grove v\(appVersion)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 
@@ -503,6 +563,13 @@ struct SettingsView: View {
         if name.isEmpty { return "G" }
         let parts = name.split(separator: " ")
         return parts.prefix(2).compactMap { $0.first.map(String.init) }.joined().uppercased()
+    }
+}
+
+private extension View {
+    func settingsRowTarget() -> some View {
+        frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
     }
 }
 

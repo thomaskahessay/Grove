@@ -21,6 +21,7 @@ struct ContentView: View {
     private var showingReveal: Bool {
         isLaunching && selectedTab == 0 && !reduceLaunchMotion && !reduceLaunchTransparency
     }
+    @Environment(\.groveTheme) private var theme
     @AppStorage("appearanceMode") private var appearanceMode: String = "System"
     @AppStorage("notificationPromptShown") private var notificationPromptShown = false
     @State private var coachMarkManager = CoachMarkManager()
@@ -269,7 +270,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .tint(LandscapePalette.meadow(users.first?.landscapeStage ?? .seed).accent)
+            .tint(theme.palette(for: users.first?.landscapeStage ?? .seed).accent)
             // Kept expanded during the tour: its spotlights point at the tab buttons.
             .toolbarBackground(.hidden, for: .tabBar)
             .scrollEdgeEffectHidden(true, for: .bottom)

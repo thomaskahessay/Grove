@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct EvolutionTimelineView: View {
+    @Environment(\.groveTheme) private var theme
     @Environment(\.landscapePalette) private var palette
     let currentStage: PlantStage
     let unlockedStage: PlantStage
@@ -35,14 +36,19 @@ struct EvolutionTimelineView: View {
         } label: {
             VStack(spacing: 6) {
                 ZStack {
-                    if locked {
+                    if theme == .classic {
+                        Color.groveBackground
+                        StreakPlantView(streak: stage.minStreak, size: 68, showLabel: false, isAnimated: false)
+                            .saturation(locked ? 0 : 1)
+                            .opacity(locked ? 0.38 : 1)
+                    } else if locked {
                         Color(hex: "B4BFB3")
                         GroveSpecimen(stage: stage)
                             .colorMultiply(.black)
                             .opacity(0.76)
                             .padding(9)
                     } else {
-                        Image(stage.landscapeAsset).resizable().scaledToFill()
+                        PaintedGarden(stage: stage, compact: false)
                     }
                 }
                 .frame(width: 100, height: 72)

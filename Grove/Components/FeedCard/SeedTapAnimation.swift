@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// A photographed acorn tumbles into the grass and settles after a short bounce.
+/// A painted acorn tumbles into the grass and settles after a short bounce.
 struct SeedTapAnimation: View {
     let onComplete: () -> Void
     @State private var start = Date()
+
+    @Environment(\.groveTheme) private var theme
 
     var body: some View {
         TimelineView(.animation) { clock in
@@ -21,7 +23,13 @@ struct SeedTapAnimation: View {
                         .frame(width: 34, height: 7)
                         .blur(radius: 3 + 9 * altitude)
                         .position(x: x, y: ground)
-                    GroveSpecimen(stage: .seed)
+                    Group {
+                        if theme == .classic {
+                            Image(systemName: "leaf.fill").font(.title2).foregroundStyle(Color.groveSage)
+                        } else {
+                            GroveSpecimen(stage: .seed)
+                        }
+                    }
                         .frame(width: 32, height: 39)
                         .rotationEffect(.degrees(140 - 200 * fall - 56 * bounce))
                         .blur(radius: 0.85 * altitude)

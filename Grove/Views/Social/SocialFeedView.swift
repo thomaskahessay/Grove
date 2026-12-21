@@ -642,7 +642,17 @@ private struct SocialMeadow: View {
     var immersive = false
     @Environment(\.colorScheme) private var scheme
 
+    @Environment(\.groveTheme) private var theme
+
     var body: some View {
+        if theme == .classic {
+            Color.groveBackground.ignoresSafeArea().allowsHitTesting(false)
+        } else {
+            meadow
+        }
+    }
+
+    @ViewBuilder private var meadow: some View {
         let dark = scheme == .dark
         let sky = LandscapePalette.pasture.sky.mix(with: .black, by: dark ? 0.48 : 0)
         GeometryReader { proxy in
@@ -655,15 +665,15 @@ private struct SocialMeadow: View {
                             .padding(.bottom, -400)
                     }
                 ZStack {
-                    Image("Pasture").resizable().scaledToFill()
+                    PaintedField()
                         .frame(width: proxy.size.width, height: height).clipped()
-                        .saturation(1.18)
+                        .saturation(0.94)
                         .colorMultiply(dark ? Color(red: 0.63, green: 0.72, blue: 0.69) : .white)
                     LinearGradient(stops: [
                         .init(color: sky, location: 0),
                         .init(color: sky, location: 0.30),
-                        .init(color: sky.mix(with: .white, by: dark ? 0.10 : 0.52), location: 0.51),
-                        .init(color: .clear, location: 0.55)
+                        .init(color: sky.mix(with: .white, by: dark ? 0.10 : 0.52), location: 0.43),
+                        .init(color: .clear, location: 0.52)
                     ], startPoint: .top, endPoint: .bottom)
                     RadialGradient(stops: [
                         .init(color: .white, location: 0),

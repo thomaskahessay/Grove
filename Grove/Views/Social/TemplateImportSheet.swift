@@ -74,7 +74,7 @@ struct TemplateImportSheet: View {
                             .foregroundStyle(Color.groveInk)
 
                         TextField("Template name", text: $templateName)
-                            .textFieldStyle(.roundedBorder)
+                            .modifier(TemplateNameFieldStyle())
 
                         if nameAlreadyExists {
                             Label("A template with this name already exists", systemImage: "exclamationmark.triangle.fill")

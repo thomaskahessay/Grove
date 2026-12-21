@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct CalendarStripView: View {
+    @Environment(\.groveTheme) private var theme
     @Environment(\.landscapePalette) private var palette
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -244,11 +245,13 @@ struct CalendarStripView: View {
         .padding(.horizontal, 8)
         .padding(.bottom, 10)
         .background {
-            if scheme == .light && !reduceTransparency && contrast == .standard {
+            if theme == .classic {
+                RoundedRectangle(cornerRadius: 22).fill(Color.groveCardBackground)
+            } else if scheme == .light && !reduceTransparency && contrast == .standard {
                 RoundedRectangle(cornerRadius: 26).fill(palette.mist.opacity(0.58))
             }
         }
-        .glassEffect(!reduceTransparency && contrast == .standard ? .clear : .regular,
+        .glassEffect(theme == .classic ? .identity : (!reduceTransparency && contrast == .standard ? .clear : .regular),
                      in: RoundedRectangle(cornerRadius: 26))
         .sheet(item: $selectedDayForPlan) { identifiableDate in
             DayPlanSheet(

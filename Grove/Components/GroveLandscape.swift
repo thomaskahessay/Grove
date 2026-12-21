@@ -13,13 +13,13 @@ extension Color {
             ? UIColor(red: 1, green: 0.71, blue: 0.55, alpha: 1)
             : UIColor(red: 0.52, green: 0.22, blue: 0.13, alpha: 1)
     })
-    static let groveCanvas = LandscapePalette.pasture.canvas
-    static let groveInk = LandscapePalette.pasture.text
-    static let groveNeutral = LandscapePalette.pasture.neutral
-    static let groveSky = LandscapePalette.pasture.secondary
-    static let groveFill = LandscapePalette.pasture.fill
-    static let grovePanel = LandscapePalette.pasture.panel
-    static let groveAccent = LandscapePalette.pasture.accent
+    static let groveCanvas = Color.themed(\.canvas)
+    static let groveInk = Color.themed(\.text)
+    static let groveNeutral = Color.themed(\.neutral)
+    static let groveSky = Color.themed(\.secondary)
+    static let groveFill = Color.themed(\.fill)
+    static let grovePanel = Color.themed(\.panel)
+    static let groveAccent = Color.themed(\.accent)
 }
 
 /// The same horizon, out of focus, under data and workout screens.
@@ -28,17 +28,27 @@ struct GroveBackdrop: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var solid
 
+    @Environment(\.groveTheme) private var theme
+
     var body: some View {
+        if theme == .classic {
+            Color.groveBackground.ignoresSafeArea().allowsHitTesting(false)
+        } else {
+            meadow
+        }
+    }
+
+    @ViewBuilder private var meadow: some View {
         ZStack {
-            Color.groveCanvas
+            LandscapePalette.pasture.canvas
             if !solid {
-                Image("SunlitOak")
+                Image(PaintedField.asset)
                     .resizable()
                     .blur(radius: 40, opaque: true)
                     .saturation(0.65)
                     .opacity(scheme == .dark ? 0.22 : 0.36)
                 if showsHorizon {
-                    // Carry the field colour under the streak without stretching the photograph.
+                    // Carry the field colour under the streak without stretching the artwork.
                     LinearGradient(stops: [.init(color: .clear, location: 0.25),
                                            .init(color: LandscapePalette.pasture.foliage, location: 0.43),
                                            .init(color: .clear, location: 0.72)],
@@ -61,6 +71,7 @@ struct GroveBackdrop: View {
 
 /// Keep the lawn visible through panels while softening detail behind text.
 private struct MeadowPanel: ViewModifier {
+    @Environment(\.groveTheme) private var theme
     let radius: CGFloat
     @Environment(\.landscapePalette) private var palette
     @Environment(\.colorScheme) private var scheme
@@ -70,7 +81,9 @@ private struct MeadowPanel: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius)
         content.background {
-            if reduceTransparency || contrast == .increased {
+            if theme == .classic {
+                shape.fill(Color.groveCardBackground)
+            } else if reduceTransparency || contrast == .increased {
                 shape.fill(Color.groveCanvas)
             } else if scheme == .dark {
                 shape.fill(.ultraThinMaterial).opacity(0.38)
@@ -83,6 +96,21 @@ private struct MeadowPanel: ViewModifier {
                                           startPoint: .topLeading, endPoint: .bottomTrailing))
                 shape.strokeBorder(.white.opacity(0.42), lineWidth: 0.75)
             }
+        }
+    }
+}
+
+struct TemplateNameFieldStyle: ViewModifier {
+    @Environment(\.groveTheme) private var theme
+    @Environment(\.landscapePalette) private var palette
+
+    func body(content: Content) -> some View {
+        if theme == .classic {
+            content.textFieldStyle(.roundedBorder)
+        } else {
+            content.textFieldStyle(.plain)
+                .padding(14)
+                .background(palette.panel, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 }
@@ -106,9 +134,19 @@ struct MeadowScene: View {
     let isWilted: Bool
     var locked = false
     var celebrating = false
-    static let heroRatio: CGFloat = 1.27
+    static let heroRatio: CGFloat = 1.21
+
+    @Environment(\.groveTheme) private var theme
 
     var body: some View {
+        if theme == .classic {
+            Color.groveBackground.ignoresSafeArea().allowsHitTesting(false)
+        } else {
+            meadow
+        }
+    }
+
+    @ViewBuilder private var meadow: some View {
         ZStack(alignment: .top) {
             MeadowLawn()
             GroveLandscape(stage: stage, isWilted: isWilted, celebrating: celebrating,
@@ -117,10 +155,58 @@ struct MeadowScene: View {
                 .id(stage.rawValue)
                 .transition(.opacity)
         }
+        .saturation(isWilted ? 0.42 : 1)
+        .overlay {
+            if isWilted {
+                MeadowRain()
+                    .padding(.top, -180)
+            }
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
+}
+
+/// Weather sits behind the controls and follows the field as it scrolls.
+private struct MeadowRain: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+
+    var body: some View {
+        let sky = LandscapePalette.pasture.sky
+        let paused = reduceMotion || lowPower || phase != .active
+        LinearGradient(colors: [sky.mix(with: .black, by: 0.65).opacity(0.52),
+                                sky.mix(with: .white, by: 0.55).opacity(scheme == .dark ? 0.12 : 0.24),
+                                sky.mix(with: .black, by: 0.72).opacity(0.32)],
+                       startPoint: .top, endPoint: .bottom)
+            .overlay {
+                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: paused)) { timeline in
+                    let time = paused ? 0 : timeline.date.timeIntervalSinceReferenceDate
+                    Canvas { context, size in
+                        guard size.height > 0 else { return }
+                        for layer in 1...2 {
+                            var rain = Path()
+                            let speed = Double(80 + layer * 64)
+                            for i in 0..<Int(size.height / 15) {
+                                let y = (Double(i * 137 + layer * 83) + time * speed)
+                                    .truncatingRemainder(dividingBy: size.height + 16)
+                                let x = (Double(i * 97 + layer * 41) + size.height - y * 0.18)
+                                    .truncatingRemainder(dividingBy: size.width + 8)
+                                rain.move(to: CGPoint(x: x, y: y))
+                                rain.addLine(to: CGPoint(x: x - Double(layer), y: y + Double(layer * 6)))
+                            }
+                            context.stroke(rain, with: .color(.white.opacity(0.09 * Double(layer))), lineWidth: 0.8)
+                        }
+                    }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
+    }
 }
 
 /// Shared by Today and the social feed, with a stable scale as more posts load.
@@ -130,13 +216,13 @@ struct MeadowLawn: View {
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            // Keep a fixed photo scale as the month grid or workout list grows.
+            // Keep a fixed field scale as the month grid or workout list grows.
             // Mirror adjacent strips so even very tall content has no hard seam.
             let depth = max(1, width * 3.5)
             let count = Int(ceil((proxy.size.height + 400) / depth))
             VStack(spacing: 0) {
                 ForEach(0..<count, id: \.self) { index in
-                    Image("MeadowGrass")
+                    Image(uiImage: PaintedField.grass)
                         .resizable()
                         .scaledToFill()
                         .frame(width: width, height: depth, alignment: .top)
@@ -154,26 +240,6 @@ struct MeadowLawn: View {
     }
 }
 
-struct MeadowSky: View {
-    let stage: PlantStage
-
-    var body: some View {
-        // Use the oak sky only over the brighter upper part of each photo.
-        // A luminance mask keeps foliage and fine stems in the foreground.
-        LinearGradient(stops: [
-            .init(color: LandscapePalette.pasture.sky, location: 0),
-            .init(color: LandscapePalette.pasture.sky.mix(with: .white, by: 0.46), location: 0.32),
-            .init(color: .clear, location: 0.55)
-        ], startPoint: .top, endPoint: .bottom)
-        .mask {
-            Image(stage.landscapeAsset).resizable()
-                .saturation(0).brightness(-0.10).contrast(6)
-                .luminanceToAlpha()
-        }
-        .opacity(0.94)
-    }
-}
-
 struct GroveLandscape: View {
     let stage: PlantStage
     let isWilted: Bool
@@ -187,94 +253,86 @@ struct GroveLandscape: View {
     @State private var visible = false
     @State private var start = Date.now
 
+    @Environment(\.groveTheme) private var theme
+
     var body: some View {
+        if theme == .classic {
+            GeometryReader { proxy in
+                StreakPlantView(streak: stage.minStreak, isWilted: isWilted, wiltedAtStage: stage,
+                                size: min(proxy.size.width, proxy.size.height), showLabel: false,
+                                animateCelebration: celebrating && !reduceMotion, isAnimated: !reduceMotion)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            meadow
+        }
+    }
+
+    @ViewBuilder private var meadow: some View {
         let dark = scheme == .dark
-        GeometryReader { proxy in
-            Image(locked ? "Pasture" : stage.landscapeAsset)
-                .resizable()
-                .scaledToFill()
-                .overlay {
-                    if stage != .tree && !locked {
-                        MeadowSky(stage: stage)
-                    }
+        PaintedGarden(stage: stage, compact: false, locked: locked)
+            .overlay {
+                if !locked && visible && phase == .active && !reduceMotion && !lowPower && !isWilted {
+                    MeadowBreeze(stage: stage, start: start, celebrating: celebrating)
                 }
-                .overlay {
-                    if !locked && visible && phase == .active && !reduceMotion && !lowPower && !isWilted {
-                        MeadowBreeze(stage: stage, start: start, celebrating: celebrating)
-                    }
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .offset(y: stage == .tree && !locked ? proxy.size.width * 0.075 : 0)
-                .clipped()
-                .overlay {
-                    if locked {
-                        GroveSpecimen(stage: stage)
-                            .colorMultiply(Color(hex: "151F22"))
-                            .padding(.top, proxy.size.height * 0.13)
-                            .padding(.bottom, proxy.size.height * 0.18)
-                    }
-                }
-        }
-        .saturation(isWilted ? 0.28 : (locked ? 0.5 : (dark ? 0.89 : 1.08)))
-        .overlay {
-            if dark {
-                LinearGradient(stops: [
-                    .init(color: .black.opacity(0.52), location: 0),
-                    .init(color: .black.opacity(0.11), location: 0.37),
-                    .init(color: .black.opacity(0.26), location: 1)
-                ], startPoint: .top, endPoint: .bottom)
             }
-            if !locked {
-                RadialGradient(stops: [
-                    .init(color: .white.opacity(stage == .tree ? 0.28 : 0.98), location: 0),
-                    .init(color: .white.opacity(stage == .tree ? 0.22 : 0.90), location: 0.038),
-                    .init(color: Color(red: 1, green: 0.92, blue: 0.72).opacity(0.44), location: 0.12),
-                    .init(color: Color(red: 1, green: 0.94, blue: 0.81).opacity(0.15), location: 0.49),
-                    .init(color: .clear, location: 1)
-                ], center: UnitPoint(x: 0.85, y: stage == .tree ? 0.45 : 0.23),
-                   startRadius: 1, endRadius: celebrating ? 195 : 116)
-                .blendMode(.screen)
+            .clipped()
+            .saturation(isWilted && !extendsIntoMeadow ? 0.42 : (locked ? 0.5 : (dark ? 0.85 : 0.94)))
+            .overlay {
+                if dark {
+                    LinearGradient(stops: [
+                        .init(color: .black.opacity(0.52), location: 0),
+                        .init(color: .black.opacity(0.11), location: 0.37),
+                        .init(color: .black.opacity(0.26), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+                if !locked && !isWilted {
+                    RadialGradient(colors: [.white.opacity(0.46), Color.yellow.opacity(0.07), .clear],
+                                   center: UnitPoint(x: 0.87, y: 0.18),
+                                   startRadius: 0, endRadius: celebrating ? 188 : 130)
+                        .blendMode(.screen)
+                }
             }
-        }
-        .overlay {
-            if extendsIntoMeadow {
-                LinearGradient(stops: [.init(color: .clear, location: 0.76),
-                                       .init(color: .black.opacity(0.32), location: 1)],
+            .overlay {
+                if extendsIntoMeadow {
+                    LinearGradient(stops: [.init(color: .clear, location: 0.76),
+                                           .init(color: .black.opacity(0.32), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+            }
+            .compositingGroup()
+            .mask {
+                LinearGradient(stops: [.init(color: .clear, location: 0),
+                                       .init(color: .black, location: 0.075),
+                                       .init(color: .black, location: 0.86),
+                                       .init(color: .clear, location: 1)],
                                startPoint: .top, endPoint: .bottom)
             }
-        }
-        .compositingGroup()
-        .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0),
-                                   .init(color: .black, location: 0.13),
-                                   .init(color: .black, location: 0.84),
-                                   .init(color: .clear, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .background(alignment: .top) {
-            if extendsIntoMeadow {
-                // Extend the sky through the navigation bar and scroll bounce.
-                Rectangle()
-                    .fill(LandscapePalette.pasture.sky)
-                    .colorMultiply(dark ? Color(hex: "677C80") : .white)
-                    .frame(height: 500)
-                    .offset(y: -425)
+            .background(alignment: .top) {
+                if extendsIntoMeadow {
+                    // Extend the sky through the navigation bar and scroll bounce.
+                    Rectangle()
+                        .fill(LandscapePalette.pasture.sky)
+                        .saturation(dark ? 0.85 : 0.94)
+                        .overlay(Color.black.opacity(dark ? 0.52 : 0))
+                        .frame(height: 500)
+                        .offset(y: -425)
+                }
             }
-        }
-        .onAppear {
-            start = .now
-            visible = true
-        }
-        .onDisappear { visible = false }
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
-            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        }
-        .accessibilityHidden(true)
+            .onAppear {
+                start = .now
+                visible = true
+            }
+            .onDisappear { visible = false }
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
+            .accessibilityHidden(true)
     }
 }
 
-/// Anchor articulated outer shoots in the canopy. The photograph supplies the
-/// permanent trunk, inner limbs, and horizon, which never move with the wind.
+/// Anchor wind-driven shoots to opaque painted foliage only. Sample the
+/// isolated plant once so the hills and the ground stay still.
 private struct MeadowBreeze: View {
     let stage: PlantStage
     let start: Date
@@ -290,26 +348,26 @@ private struct MeadowBreeze: View {
     }
 
     private func foliage() -> [Leaf] {
-        guard stage != .seed, let photo = UIImage(named: stage.landscapeAsset)?.cgImage else { return [] }
-        let width = 96, height = 48
+        guard stage != .seed, let plant = stage.painting.cgImage else { return [] }
+        let width = 64, height = 64
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         return pixels.withUnsafeMutableBytes { bytes -> [Leaf] in
             guard let ctx = CGContext(data: bytes.baseAddress, width: width, height: height,
                                       bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
-            ctx.draw(photo, in: CGRect(x: 0, y: 0, width: width, height: height))
+            ctx.draw(plant, in: CGRect(x: 0, y: 0, width: width, height: height))
             var result: [Leaf] = []
-            for y in 4..<31 {
-                for x in 18..<78 where (x * 7 + y * 13) % 3 == 0 {
+            for y in 1..<51 {
+                for x in 1..<63 where (x * 7 + y * 13) % 3 == 0 {
                     let i = (y * width + x) * 4
                     let r = Double(bytes[i]), g = Double(bytes[i + 1]), b = Double(bytes[i + 2])
-                    guard g > b + 18, g >= r * 0.94 else { continue }
+                    guard bytes[i + 3] > 210, g > b + 18, g >= r * 0.94 else { continue }
                     // Choose clusters along the silhouette, with sky above and
                     // a solid base below. Never grow branches on the sky or grass.
                     let above = i - width * 4
-                    let edge = stage >= .bush && bytes[above + 2] > 125 && y < 28
-                    result.append(Leaf(x: (Double(x) + 0.5) / 96, y: (Double(y) + 0.5) / 48,
+                    let edge = stage >= .bush && bytes[above + 3] < 80
+                    result.append(Leaf(x: (Double(x) + 0.5) / Double(width), y: (Double(y) + 0.5) / Double(height),
                                        color: Color(red: r / 255, green: g / 255, blue: b / 255), branch: edge))
                 }
             }
@@ -330,17 +388,27 @@ private struct MeadowBreeze: View {
                              with: .radialGradient(Gradient(colors: [
                                 Color.white.opacity(0.065 * light), .clear
                              ]), center: glow, startRadius: 0, endRadius: size.width * 0.42))
+                let frame = stage.frame(in: size, compact: false)
+                var canopy = context
+                canopy.translateBy(x: frame.minX, y: frame.minY)
                 for leaf in leaves {
                     let phase = t * 2 - leaf.x * 12 + leaf.y * 4
                     if leaf.branch {
-                        drawBranch(&context, leaf: leaf, size: size, time: t, wind: wind)
+                        drawBranch(&canopy, leaf: leaf, size: frame.size, time: t, wind: wind)
                         continue
                     }
                     let bend = wind * sin(phase)
-                    let x = size.width * leaf.x + bend
-                    let y = size.height * leaf.y + 0.6 * cos(phase * 1.8)
+                    let x = frame.width * leaf.x + bend
+                    let y = frame.height * leaf.y + 0.6 * cos(phase * 1.8)
                     let rect = CGRect(x: x - 2, y: y - 1, width: 4, height: 2 + sin(phase * 3))
-                    context.fill(Path(ellipseIn: rect), with: .color(leaf.color.opacity(0.65)))
+                    canopy.fill(Path(ellipseIn: rect), with: .color(leaf.color.opacity(0.65)))
+                }
+                // A butterfly visits the blossoms intermittently, or on a workout celebration.
+                if stage >= .floweringBush {
+                    let visit = (t + (celebrating ? 1 : 0)).truncatingRemainder(dividingBy: 18)
+                    if visit < 7 {
+                        drawButterfly(&context, frame: frame, visit: visit)
+                    }
                 }
                 // Airborne seeds in daylight, faint fireflies in the evening.
                 for index in 0..<14 {
@@ -379,6 +447,29 @@ private struct MeadowBreeze: View {
 // Each segment inherits its parent's orientation. Forks bend progressively
 // more than the woody base and leaves turn edge-on as they twist.
 extension MeadowBreeze {
+    private func drawButterfly(_ context: inout GraphicsContext, frame: CGRect, visit: Double) {
+        var insect = context
+        let progress = visit / 7
+        let x = frame.midX + frame.width * (0.36 + 0.22 * cos(progress * 6)) + 6 * sin(visit * 3)
+        let y = frame.minY + frame.height * (0.34 + 0.18 * sin(progress * 8)) + 4 * cos(visit * 5)
+        insect.translateBy(x: x, y: y)
+        insect.opacity = min(1, min(visit, 7 - visit) * 2)
+        insect.rotate(by: .radians(0.45 * sin(visit * 2)))
+        // Fore and hind wings fold together around the body.
+        let spread = 0.22 + 0.78 * abs(cos(visit * 13))
+        for side in [-1.0, 1.0] {
+            var wing = insect
+            wing.scaleBy(x: side * spread, y: 1)
+            wing.rotate(by: .degrees(-24))
+            let fore = Path(ellipseIn: CGRect(x: 0, y: -4.5, width: 7, height: 5))
+            wing.fill(fore, with: .color(Color(hex: "FFE39A")))
+            wing.stroke(fore, with: .color(.brown.opacity(0.65)), lineWidth: 0.55)
+            wing.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: 5, height: 4)),
+                      with: .color(Color(hex: "F7B046")))
+        }
+        insect.fill(Path(ellipseIn: CGRect(x: -0.7, y: -3, width: 1.4, height: 6)), with: .color(.brown))
+    }
+
     private func drawBranch(_ context: inout GraphicsContext, leaf: Leaf,
                             size: CGSize, time: Double, wind: Double) {
         let seed = leaf.x * 217 + leaf.y * 631

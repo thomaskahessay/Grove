@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct StreakDetailView: View {
+    @Environment(\.groveTheme) private var theme
     let user: User
 
     @State private var previewStage: PlantStage?
@@ -9,7 +10,7 @@ struct StreakDetailView: View {
     private var stage: PlantStage { user.landscapeStage }
 
     private var palette: LandscapePalette {
-        locked ? .pasture : .meadow(displayedStage)
+        theme == .classic ? .classic : (locked ? .pasture : .meadow(displayedStage))
     }
 
     private var displayedStage: PlantStage {
@@ -36,9 +37,9 @@ struct StreakDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Color.clear
-                    .aspectRatio(MeadowScene.heroRatio, contentMode: .fit)
-                    .padding(.bottom, -26)
+                PlantHero(stage: displayedStage, style: user.plantStyle,
+                          wilted: previewStage == nil && user.isStreakWilted,
+                          locked: locked, size: 222, meadowInset: 26)
                     .accessibilityHidden(true)
 
                 VStack(spacing: 5) {
@@ -57,8 +58,8 @@ struct StreakDetailView: View {
                     }
                     .font(.subheadline.weight(.medium))
                 }
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.9), radius: 3, y: 1)
+                .foregroundStyle(theme.heroText)
+                .shadow(color: theme.heroShadow.opacity(0.9), radius: 3, y: 1)
                 .accessibilityElement(children: .combine)
 
                 VStack(spacing: 8) {
@@ -105,9 +106,10 @@ struct StreakDetailView: View {
             .padding(.bottom, 20)
             .background {
                 MeadowScene(stage: displayedStage, isWilted: previewStage == nil && user.isStreakWilted,
-                            locked: locked)
+                            locked: locked, celebrating: previewStage != nil && !locked)
             }
         }
+        .background(Color.groveCanvas.ignoresSafeArea())
         .environment(\.landscapePalette, palette)
         .toolbarBackground(.hidden, for: .navigationBar)
         .scrollEdgeEffectStyle(.soft, for: .top)

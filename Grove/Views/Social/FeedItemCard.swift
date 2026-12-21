@@ -12,6 +12,9 @@ struct FeedItemCard: View {
     let onSeed: () -> Void
     let onSunlight: () async -> Bool
 
+    @Environment(\.groveTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var seedSequence = 0
     @State private var reaction: InteractionType?
 
     private var exercises: [SharedExercise] { item.parsedExercises }
@@ -22,9 +25,11 @@ struct FeedItemCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            Color.clear
-                .frame(height: CardSceneBackgroundView.openSpace)
-                .accessibilityHidden(true)
+            if theme == .meadow {
+                Color.clear
+                    .frame(height: CardSceneBackgroundView.openSpace)
+                    .accessibilityHidden(true)
+            }
 
             // Workout title + category + PR pill
             HStack(spacing: 6) {
@@ -65,21 +70,15 @@ struct FeedItemCard: View {
                     .foregroundStyle(Color.groveNeutral)
             }
 
-            if !exercises.isEmpty {
-                exerciseList
-            }
-
-            // Who reacted, by name (shown on your own posts too)
-            if let reactions = reactionSummary {
-                Text(reactions)
-                    .font(.caption)
-                    .foregroundStyle(Color.groveNeutral)
-                    .lineLimit(2)
+            if theme == .classic {
+                classicDetails
+            } else {
+                workoutDetails
             }
 
             // Interaction bar — hidden on own posts
             if !isOwnPost {
-                Divider()
+                if theme == .meadow { Divider() }
                 InteractionBar(
                     summary: interactions,
                     showSunlight: showSunlight,
@@ -94,7 +93,11 @@ struct FeedItemCard: View {
         .padding(.top, 14)
         .padding(.bottom, isOwnPost ? 16 : 6)
         .background {
-            CardSceneBackgroundView(interactions: interactions, reaction: $reaction)
+            if theme == .classic {
+                Color.groveCardBackground
+            } else {
+                CardSceneBackgroundView(interactions: interactions, reaction: $reaction)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay {
@@ -110,10 +113,37 @@ struct FeedItemCard: View {
         }
         .onChange(of: triggerSeedAnimation) { _, shouldAnimate in
             if shouldAnimate {
+                if theme == .classic { seedSequence += 1 }
                 reaction = .seed
                 // Reset the trigger so it can fire again
                 triggerSeedAnimation = false
             }
+        }
+    }
+
+    @ViewBuilder private var workoutDetails: some View {
+        if !exercises.isEmpty { exerciseList }
+        if let reactions = reactionSummary {
+            Text(reactions)
+                .font(.caption)
+                .foregroundStyle(Color.groveNeutral)
+                .lineLimit(theme == .classic ? 3 : 2)
+        }
+    }
+
+    // Keep the ground attached to the details, independent of the action bar.
+    private var classicDetails: some View {
+        let stacked = typeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 10) {
+            workoutDetails
+        }
+        .padding(.trailing, stacked ? 0 : ClassicFeedGarden.textInset)
+        .padding(.bottom, stacked ? 126 : 26)
+        .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
+        .background {
+            ClassicFeedGarden(interactions: interactions, hasPRs: item.hasPRs,
+                              reaction: $reaction, seedSequence: seedSequence)
+                .padding(.horizontal, -16)
         }
     }
 
@@ -220,7 +250,9 @@ struct FeedItemCard: View {
     }
 
     private func exerciseRow(_ exercise: SharedExercise) -> some View {
-        HStack(spacing: 6) {
+        let stacked = theme == .classic && typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
             Image(systemName: exercise.isPR ? "trophy.fill" : "checkmark.circle.fill")
                 .font(.caption2)
                 .foregroundStyle(exercise.isPR ? Color.groveSky : Color.groveAccent)
@@ -230,9 +262,9 @@ struct FeedItemCard: View {
                 .font(.caption)
                 .fontWeight(exercise.isPR ? .semibold : .regular)
                 .foregroundStyle(Color.groveInk)
-                .lineLimit(1)
+                .lineLimit(stacked ? nil : (theme == .classic ? 2 : 1))
 
-            Spacer(minLength: 4)
+            if !stacked { Spacer(minLength: 4) }
 
             if let summary = exercise.summary {
                 Text(summary)
@@ -278,10 +310,6 @@ struct FeedItemCard: View {
     }
 }
 
-// Animation overlays moved to:
-// - Components/FeedCard/WaterTapAnimation.swift
-// - Components/FeedCard/SeedTapAnimation.swift
-// - Components/FeedCard/SunlightTapAnimation.swift
 
 // MARK: - Previews
 

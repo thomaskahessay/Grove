@@ -1,16 +1,12 @@
 import SwiftUI
 
-extension PlantStage {
-    var landscapeAsset: String { self == .tree ? "SunlitOak" : "Meadow\(rawValue)" }
-}
-
 extension User {
     var landscapeStage: PlantStage {
         isStreakWilted ? PlantStage(rawValue: wiltedAtStage) ?? .seed : .from(streak: currentStreak)
     }
 }
 
-/// Sample the bundled photographs once per visited stage, outside the animation loop.
+/// Sample the painted field and foliage once per visited stage, outside the animation loop.
 struct LandscapePalette {
     let sky: Color
     let foliage: Color
@@ -24,19 +20,35 @@ struct LandscapePalette {
     let fill: Color
     let text: Color
 
-    static let pasture = LandscapePalette(image: "SunlitOak")
+    static let classic = LandscapePalette()
+
+    private init() {
+        sky = .groveWarmSand
+        foliage = .groveSage
+        action = .groveSage
+        accent = .groveSage
+        panel = .groveCardBackground
+        mist = .groveCream
+        canvas = .groveBackground
+        secondary = .groveTerracotta
+        neutral = .groveTextSecondary
+        fill = .groveSage
+        text = .groveText
+    }
+
+    static let pasture = LandscapePalette(stage: .tree)
     @MainActor private static var cache: [PlantStage: LandscapePalette] = [:]
 
     @MainActor static func meadow(_ stage: PlantStage) -> LandscapePalette {
         if stage == .tree { return pasture }
         if let palette = cache[stage] { return palette }
-        let palette = LandscapePalette(image: stage.landscapeAsset)
+        let palette = LandscapePalette(stage: stage)
         cache[stage] = palette
         return palette
     }
 
-    private init(image: String) {
-        let sample = Self.sample(image)
+    private init(stage: PlantStage) {
+        let sample = Self.sample(stage)
         let skyColor = sample?.sky ?? .systemGray5
         let leaf = sample?.leaf ?? UIColor(Color.groveSage)
         sky = Color(uiColor: skyColor)
@@ -77,9 +89,9 @@ struct LandscapePalette {
         })
     }
 
-    private static func sample(_ name: String) -> (sky: UIColor, leaf: UIColor)? {
+    private static func sample(_ stage: PlantStage) -> (sky: UIColor, leaf: UIColor)? {
         let width = 48, height = 32
-        guard let image = UIImage(named: name)?.cgImage,
+        guard let image = UIImage(named: PaintedField.asset)?.cgImage,
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: width * 4, space: space,
@@ -87,6 +99,9 @@ struct LandscapePalette {
               let data = context.data else { return nil }
         context.interpolationQuality = .medium
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        if let plant = stage.painting.cgImage {
+            context.draw(plant, in: CGRect(x: 10, y: 5, width: 28, height: 23))
+        }
         let pixels = data.assumingMemoryBound(to: UInt8.self)
         var sky = SIMD3<Double>.zero, leaf = SIMD3<Double>.zero
         var total = 0.0
@@ -108,5 +123,5 @@ struct LandscapePalette {
 }
 
 extension EnvironmentValues {
-    @Entry var landscapePalette = LandscapePalette.pasture
+    @Entry var landscapePalette = LandscapePalette.classic
 }

@@ -2,12 +2,13 @@ import SwiftUI
 
 /// Depth layers of rain. The nearest beads refract an inverted crop of the meadow.
 struct WaterTapAnimation: View {
-    let stage: PlantStage
     let onComplete: () -> Void
+
+    @Environment(\.groveTheme) private var theme
 
     var body: some View {
         GardenEffect(duration: 2.3, onComplete: onComplete) { context, size, phase in
-            let photo = context.resolve(Image(stage.landscapeAsset))
+            let photo = theme == .meadow ? context.resolve(Image(PaintedField.asset)) : nil
             context.opacity = min(1, min(phase * 7, (1 - phase) * 6))
             let bounds = CGRect(origin: .zero, size: size)
             context.fill(Path(bounds), with: .color(.black.opacity(0.09)))
@@ -40,7 +41,11 @@ struct WaterTapAnimation: View {
                 lens.translateBy(x: x, y: y)
                 lens.scaleBy(x: -1, y: -1)
                 lens.opacity *= 0.76
-                lens.draw(photo, in: CGRect(x: -4 * r, y: -3 * r, width: 8 * r, height: 6 * r))
+                if let photo {
+                    lens.draw(photo, in: CGRect(x: -4 * r, y: -3 * r, width: 8 * r, height: 6 * r))
+                } else {
+                    context.fill(bead, with: .color(.cyan.opacity(0.48)))
+                }
                 context.fill(bead, with: .radialGradient(
                     Gradient(colors: [.white, .white.opacity(0.14), .clear, .black.opacity(0.3)]),
                     center: CGPoint(x: x + r * 0.28, y: y - r * 0.61), startRadius: 0.1, endRadius: r * 1.5))

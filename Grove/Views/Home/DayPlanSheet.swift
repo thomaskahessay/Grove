@@ -103,7 +103,7 @@ struct DayPlanSheet: View {
                 }
                 .padding()
             }
-            .groveNavigationBackdrop()
+            .groveNavigationBackdrop(showsHorizon: true)
             .navigationTitle("Plan Day")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -575,7 +575,7 @@ struct NewTemplateSheet: View {
                             .foregroundStyle(Color.groveInk)
 
                         TextField("e.g., Push Day, Leg Day", text: $templateName)
-                            .textFieldStyle(.roundedBorder)
+                            .modifier(TemplateNameFieldStyle())
 
                         if nameAlreadyExists {
                             Label("A template with this name already exists", systemImage: "exclamationmark.triangle.fill")
@@ -787,7 +787,7 @@ struct EditTemplateSheet: View {
                             .foregroundStyle(Color.groveInk)
 
                         TextField("e.g., Push Day, Leg Day", text: $templateName)
-                            .textFieldStyle(.roundedBorder)
+                            .modifier(TemplateNameFieldStyle())
 
                         if nameAlreadyExists {
                             Label("A template with this name already exists", systemImage: "exclamationmark.triangle.fill")

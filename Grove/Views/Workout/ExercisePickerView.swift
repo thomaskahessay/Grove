@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ExercisePickerView: View {
+    @Environment(\.landscapePalette) private var palette
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
 
@@ -79,6 +80,7 @@ struct ExercisePickerView: View {
                                 }
                             )
                         }
+                        .listRowBackground(palette.panel)
                     } header: {
                         HStack {
                             Image(systemName: iconName(for: muscleGroup))

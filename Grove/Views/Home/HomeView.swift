@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct HomeView: View {
+    @Environment(\.groveTheme) private var theme
     var revealing = false
     @Environment(\.modelContext) private var modelContext
     @Environment(WorkoutSessionManager.self) private var sessionManager
@@ -202,7 +203,8 @@ struct HomeView: View {
                     }
                 }
             }
-            .environment(\.landscapePalette, .meadow(currentUser?.landscapeStage ?? .seed))
+            .background(Color.groveCanvas.ignoresSafeArea())
+            .environment(\.landscapePalette, theme.palette(for: currentUser?.landscapeStage ?? .seed))
             .toolbarBackground(.hidden, for: .navigationBar)
             .scrollEdgeEffectStyle(.soft, for: .top)
             .navigationTitle("")
@@ -299,23 +301,20 @@ struct HomeView: View {
         let stage = PlantStage.from(streak: user.currentStreak)
 
         return VStack(spacing: 3) {
-            // Match the photo behind the scroll content, including its tap target.
-            Color.clear
-                .aspectRatio(MeadowScene.heroRatio, contentMode: .fit)
-                .padding(.bottom, -12)
+            PlantHero(stage: user.landscapeStage, style: user.plantStyle, wilted: user.isStreakWilted)
 
             Text(user.isStreakWilted ? "Streak broken" : "\(user.currentStreak)-day streak")
                 .font(.title2.weight(.semibold))
-                .shadow(color: .black.opacity(0.75), radius: 4, y: 1)
+                .shadow(color: theme.heroShadow.opacity(0.75), radius: 4, y: 1)
 
             if !user.isStreakWilted, let next = stage.nextStage,
                let days = stage.daysUntilNext(currentStreak: user.currentStreak) {
                 Text("\(days) more \(days == 1 ? "day" : "days") to \(next.displayName)")
                     .font(.subheadline.weight(.medium))
-                    .shadow(color: .black, radius: 3, y: 1)
+                    .shadow(color: theme.heroShadow, radius: 3, y: 1)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(theme.heroText)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
@@ -364,6 +363,7 @@ struct TodayCardLink: View {
 
 /// Keep the primary action at full width and the alternate workout picker separate.
 private struct WorkoutLaunchBar: View {
+    @Environment(\.groveTheme) private var theme
     @Environment(\.accessibilityReduceTransparency) private var solid
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.landscapePalette) private var palette
@@ -374,7 +374,7 @@ private struct WorkoutLaunchBar: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22)
-        let opaque = solid || contrast == .increased
+        let opaque = solid || contrast == .increased || theme == .classic
         VStack(spacing: 3) {
             Button(action: start) {
                 HStack(spacing: 14) {
@@ -401,11 +401,11 @@ private struct WorkoutLaunchBar: View {
                 Button(action: chooseAnother) {
                     Label("Change workout", systemImage: "shuffle")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.85), radius: 3, y: 1)
+                        .foregroundStyle(theme.heroText)
+                        .shadow(color: theme.heroShadow.opacity(0.85), radius: 3, y: 1)
                         .padding(.horizontal, 12)
                         .frame(minHeight: 44)
-                        .background(opaque ? palette.action : .clear, in: Capsule())
+                        .background(opaque && theme == .meadow ? palette.action : .clear, in: Capsule())
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -555,6 +555,7 @@ struct CompletedTodayCard: View {
 // MARK: - Recent Workouts Section
 
 struct RecentWorkoutsSection: View {
+    @Environment(\.groveTheme) private var theme
     let workouts: [Workout]
     let allWorkouts: [Workout]
 
@@ -564,16 +565,16 @@ struct RecentWorkoutsSection: View {
                 HStack {
                     Text("Recent Workouts")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.heroText)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.heroText)
                 }
                 .contentShape(Rectangle())
             }
-            .shadow(color: .black, radius: 3, y: 1)
+            .shadow(color: theme.heroShadow, radius: 3, y: 1)
             .buttonStyle(.plain)
 
             VStack(spacing: 0) {
