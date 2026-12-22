@@ -41,7 +41,7 @@ Grove/
 │   ├── Onboarding/             # 7-step flow: Carousel → SignIn → Profile → SmartBuilder → HealthKit → Notifications → Ready
 │   ├── Home/                   # HomeView, CalendarStripView, DayPlanSheet, WeeklyPlanView, StreakDetailView
 │   ├── Workout/                # Creation, ActiveWorkout, Summary, Detail, Share, StreakMoment, HealthKitConnect
-│   ├── Progress/               # Dashboard (7 sections) + ExerciseProgressDetailView
+│   ├── Progress/               # Dashboard (This Week, Muscle Growth, Your Lifts, Your Rhythm) + ExerciseProgressDetailView
 │   ├── Social/                 # Feed, FeedItemCard, Interactions, Friends, GroveNetwork, InviteCode
 │   ├── Profile/                # Profile, Settings, Achievements, PersonalRecords, NotificationSettings
 │   └── Library/                # ExerciseLibrary, AddExercise

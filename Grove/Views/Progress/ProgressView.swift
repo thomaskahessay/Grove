@@ -18,7 +18,6 @@ struct ProgressView: View {
     @State private var unlockedBanner: [AchievementType] = []
     @State private var searchText = ""
     @State private var selectedExerciseForDetail: Exercise?
-    @State private var achievementProgress: [AchievementService.AchievementProgress] = []
     @State private var showingCreatineCalendar = false
 
     private var currentUser: User? { users.first }
@@ -62,10 +61,11 @@ struct ProgressView: View {
                     if completedWorkouts.isEmpty {
                         emptyStateView
                     } else {
-                        weeklySummaryCard
+                        let lifts = LiftProgress.all(workouts: completedWorkouts, records: allRecords)
+                        weeklySummaryCard(headline: headline(lifts: lifts))
                         GrowthSection(
                             coverage: MuscleCoverage(workouts: completedWorkouts),
-                            lifts: LiftProgress.all(workouts: completedWorkouts, records: allRecords),
+                            lifts: lifts,
                             unit: unitLabel,
                             openLift: { selectedExerciseForDetail = $0 },
                             showAllLifts: { showingExercisePicker = true }
@@ -81,9 +81,6 @@ struct ProgressView: View {
                                 openCreatine: { showingCreatineCalendar = true }
                             )
                         }
-                        programSection
-                        insightsCard
-                        achievementsSection
                     }
 
                     Spacer(minLength: 32)
@@ -116,8 +113,7 @@ struct ProgressView: View {
                         .presentationDetents([.medium, .large])
                 }
             }
-            .onAppear { loadAchievements() }
-            .onChange(of: currentUser?.achievements.count) { _, _ in loadAchievements() }
+            .onAppear { awardAchievements() }
         }
     }
 
@@ -135,7 +131,7 @@ struct ProgressView: View {
 
     // MARK: - Section 1: Weekly Summary
 
-    private var weeklySummaryCard: some View {
+    private func weeklySummaryCard(headline: String?) -> some View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let weekday = calendar.component(.weekday, from: today)
@@ -183,17 +179,27 @@ struct ProgressView: View {
         }()
 
         return VStack(spacing: 14) {
-            HStack {
-                Text("This Week")
-                    .font(.headline)
-                    .foregroundStyle(Color.groveText)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("This Week")
+                        .font(.headline)
+                        .foregroundStyle(Color.groveText)
 
-                Spacer()
+                    Spacer()
 
-                Text(weekRangeString(monday: monday, sunday: sunday))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text(weekRangeString(monday: monday, sunday: sunday))
+                        .font(.caption)
+                        .foregroundStyle(Color.groveTextSecondary)
+                }
+
+                if let headline {
+                    Text(headline)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.groveTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             // Day indicators
             HStack(spacing: 0) {
@@ -269,7 +275,7 @@ struct ProgressView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.groveBackground, in: RoundedRectangle(cornerRadius: 8))
 
                 HStack(spacing: 4) {
                     Image(systemName: "scalemass.fill")
@@ -287,7 +293,7 @@ struct ProgressView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.groveBackground, in: RoundedRectangle(cornerRadius: 8))
 
                 HStack(spacing: 4) {
                     Image(systemName: "clock.fill")
@@ -300,224 +306,13 @@ struct ProgressView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.groveBackground, in: RoundedRectangle(cornerRadius: 8))
             }
         }
         .padding(16)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color.groveCardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-    }
-
-    // MARK: - Section 5: Your Program
-
-    private var programSection: some View {
-        Group {
-            if let user = currentUser {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Your Program")
-                        .font(.headline)
-                        .foregroundStyle(Color.groveText)
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(user.preferredSplit.rawValue)
-                                    .font(.title3)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(Color.groveText)
-
-                                Text("\(user.preferredDaysPerWeek) days/week · \(user.preferredRepRange.rawValue)")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
-
-                        // Weekday indicators
-                        HStack(spacing: 0) {
-                            ForEach(0..<7, id: \.self) { dayIndex in
-                                let isTraining = user.preferredTrainingSlots.contains(dayIndex)
-
-                                VStack(spacing: 4) {
-                                    Text(dayAbbreviation(for: dayIndex))
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundStyle(.secondary)
-
-                                    Circle()
-                                        .fill(isTraining ? Color.groveSage : Color.groveWarmSand.opacity(0.3))
-                                        .frame(width: 24, height: 24)
-                                        .overlay {
-                                            if isTraining {
-                                                Image(systemName: "dumbbell.fill")
-                                                    .font(.system(size: 9))
-                                                    .foregroundStyle(.white)
-                                            }
-                                        }
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                        }
-
-                        // Template names per training day
-                        if !user.weeklyTemplateIDs.isEmpty {
-                            let templates = resolveTemplates(user: user)
-                            if !templates.isEmpty {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    ForEach(templates, id: \.day) { item in
-                                        HStack(spacing: 8) {
-                                            Text(item.day)
-                                                .font(.caption)
-                                                .fontWeight(.medium)
-                                                .foregroundStyle(Color.groveSage)
-                                                .frame(width: 32, alignment: .leading)
-                                            Text(item.name)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(16)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-                    .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-                }
-            }
-        }
-    }
-
-    // MARK: - Section 6: Insights
-
-    private var insightsCard: some View {
-        Group {
-            if let user = currentUser {
-                let insights = ProgressInsightsEngine.generateInsights(
-                    user: user,
-                    completedWorkouts: completedWorkouts,
-                    plans: allPlans
-                )
-
-                if !insights.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Insights")
-                            .font(.headline)
-                            .foregroundStyle(Color.groveText)
-
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(insights) { insight in
-                                HStack(alignment: .top, spacing: 10) {
-                                    Image(systemName: insight.icon)
-                                        .font(.subheadline)
-                                        .foregroundStyle(insightColor(insight.color))
-                                        .frame(width: 20)
-
-                                    Text(insight.message)
-                                        .font(.subheadline)
-                                        .foregroundStyle(Color.groveText)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-                        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Section 7: Achievements
-
-    private var achievementsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            NavigationLink {
-                AchievementsGalleryView()
-            } label: {
-                HStack {
-                    Text("Achievements")
-                        .font(.headline)
-                        .foregroundStyle(Color.groveText)
-                    Spacer()
-                    Text("See All")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.groveSage)
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(Color.groveSage)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            VStack(spacing: 14) {
-                // Summary count
-                let unlocked = achievementProgress.filter { $0.isUnlocked }.count
-                let total = AchievementType.allCases.count
-
-                HStack {
-                    Text("\(unlocked) / \(total) earned")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-
-                // Achievement icons grid
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 8) {
-                    ForEach(AchievementType.allCases, id: \.self) { type in
-                        let progress = achievementProgress.first { $0.type == type }
-                        let isUnlocked = progress?.isUnlocked == true
-
-                        ZStack {
-                            Circle()
-                                .fill(isUnlocked ? Color.groveSage : Color.groveWarmSand.opacity(0.2))
-                                .frame(width: 32, height: 32)
-
-                            Image(systemName: type.icon)
-                                .font(.system(size: 13))
-                                .foregroundStyle(isUnlocked ? .white : .secondary.opacity(0.5))
-                        }
-                    }
-                }
-                .padding(.horizontal, 12)
-
-                // Next up card
-                if let nextUp = achievementProgress.filter({ !$0.isUnlocked && $0.progressFraction > 0 })
-                    .sorted(by: { $0.progressFraction > $1.progressFraction }).first {
-                    Divider().padding(.horizontal, 16)
-
-                    HStack(spacing: 12) {
-                        Image(systemName: nextUp.type.icon)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.groveTerracotta)
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Next: \(nextUp.type.rawValue)")
-                                .font(.caption)
-                                .fontWeight(.medium)
-                                .foregroundStyle(Color.groveText)
-
-                            SwiftUI.ProgressView(value: nextUp.progressFraction)
-                                .tint(Color.groveSage)
-                        }
-
-                        Text("\(nextUp.currentValue)/\(nextUp.targetValue)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 16)
-                }
-            }
-            .padding(.bottom, 14)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-        }
     }
 
     // MARK: - Empty State
@@ -551,12 +346,18 @@ struct ProgressView: View {
         return .init(logged: days.count, daysSoFar: calendar.component(.day, from: .now))
     }
 
-    private func loadAchievements() {
-        if let user = currentUser {
-            let newlyUnlocked = AchievementService.checkAndAwardAchievements(for: user, context: modelContext)
-            if !newlyUnlocked.isEmpty { unlockedBanner = newlyUnlocked.map(\.type) }
-            achievementProgress = AchievementService.getProgress(for: user, context: modelContext)
-        }
+    private func headline(lifts: [LiftProgress]) -> String? {
+        ProgressInsightsEngine.headline(
+            lifts: lifts, records: allRecords, workouts: completedWorkouts, plans: allPlans,
+            currentStreak: currentUser?.currentStreak ?? 0, longestStreak: currentUser?.longestStreak ?? 0,
+            unit: unitLabel
+        )
+    }
+
+    private func awardAchievements() {
+        guard let user = currentUser else { return }
+        let newlyUnlocked = AchievementService.checkAndAwardAchievements(for: user, context: modelContext)
+        if !newlyUnlocked.isEmpty { unlockedBanner = newlyUnlocked.map(\.type) }
     }
 
     private func dayAbbreviation(for index: Int) -> String {
@@ -577,38 +378,6 @@ struct ProgressView: View {
         }
     }
 
-    private func insightColor(_ name: String) -> Color {
-        switch name {
-        case "sage": return Color.groveSage
-        case "terracotta": return Color.groveTerracotta
-        case "rust": return Color.groveMutedRust
-        default: return Color.groveSage
-        }
-    }
-
-    struct TemplateDay: Hashable {
-        let day: String
-        let name: String
-    }
-
-    private func resolveTemplates(user: User) -> [TemplateDay] {
-        let allTemplates = user.customTemplates
-        var result: [TemplateDay] = []
-        let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
-        for (idx, slot) in user.preferredTrainingSlots.enumerated() {
-            guard slot >= 0 && slot < 7 else { continue }
-            let dayName = days[slot]
-
-            if idx < user.weeklyTemplateIDs.count {
-                let templateID = user.weeklyTemplateIDs[idx]
-                if let template = allTemplates.first(where: { $0.id == templateID }) {
-                    result.append(TemplateDay(day: dayName, name: template.name))
-                }
-            }
-        }
-        return result
-    }
 }
 
 // MARK: - Supporting Types (kept from original)

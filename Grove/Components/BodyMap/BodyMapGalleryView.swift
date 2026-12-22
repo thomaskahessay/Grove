@@ -151,6 +151,28 @@ struct BodyMapGalleryView: View {
             assert(lift("Chest Dips").best.weight == 30, "Less assistance is better")
             assert(lift("Chest Dips").trendLabel(unit: "lbs") == "20 lbs less assist in 8 weeks")
 
+            func headline(_ workouts: [Workout] = [], lifts: [LiftProgress] = [], records: [PersonalRecord] = [],
+                          plans: [WorkoutPlan] = [], streak: Int = 0, now: Date = .now) -> String? {
+                ProgressInsightsEngine.headline(lifts: lifts, records: records, workouts: workouts, plans: plans,
+                                                currentStreak: streak, longestStreak: streak, unit: "lbs", now: now)
+            }
+            assert(headline(lifts: lifts, streak: 9) == "New PR on Barbell Bench Press: 100 lbs × 8.")
+            assert(headline(streak: 9) == "9 days is your longest streak yet.")
+            assert(headline(streak: 1) == nil, "Day one isn't a record worth announcing")
+            // 5 working sets this week against 4 the week before, then the other way round.
+            func squats(_ sets: Int, weeksAgo: Int) -> Workout {
+                let session = workout(daysAgo: 0, [("Barbell Squat", sets)])
+                session.completedAt = calendar.date(byAdding: .day, value: -7 * weeksAgo, to: weekStart.addingTimeInterval(36_000))
+                return session
+            }
+            assert(headline([squats(5, weeksAgo: 0), squats(4, weeksAgo: 1)], now: wednesday) == "You've lifted 25% more than last week.")
+            assert(headline([squats(4, weeksAgo: 0), squats(5, weeksAgo: 1)], now: wednesday) == nil)
+            let oldRecord = record("Leg Curl", 100, daysAgo: 75)
+            let legLifts = LiftProgress.all(workouts: [legs], records: [oldRecord])
+            assert(headline(lifts: legLifts, records: [oldRecord])?.hasPrefix("No PR on Leg Curl in 75 days.") == true)
+            assert(headline(plans: plans, now: wednesday) == "1 workout left in this week's plan.")
+            assert(headline(plans: [plans[1]], now: wednesday) == "You finished this week's plan.")
+
             // Hand-counted totals for the sample weeks.
             assert(typical[.chest].sets == 12)
             assert(typical[.triceps].sets == 7.5)

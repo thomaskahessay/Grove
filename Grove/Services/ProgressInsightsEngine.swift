@@ -1,166 +1,73 @@
 import Foundation
-import SwiftData
 
-struct ProgressInsight: Identifiable {
-    let id = UUID()
-    let icon: String
-    let message: String
-    let color: String // "sage", "terracotta", "rust"
-}
-
+/// Picks the one thing most worth saying at the top of Progress: good news first,
+/// then a nudge for a stalled lift, then what's left in this week's plan.
 struct ProgressInsightsEngine {
-
-    /// Returns 1-2 most relevant insights based on current data.
-    static func generateInsights(
-        user: User,
-        completedWorkouts: [Workout],
-        plans: [WorkoutPlan]
-    ) -> [ProgressInsight] {
-        var insights: [ProgressInsight] = []
-
+    static func headline(
+        lifts: [LiftProgress],
+        records: [PersonalRecord],
+        workouts: [Workout],
+        plans: [WorkoutPlan],
+        currentStreak: Int,
+        longestStreak: Int,
+        unit: String,
+        now: Date = .now
+    ) -> String? {
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
+        let today = calendar.startOfDay(for: now)
+        func day(_ offset: Int, from date: Date) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: date) ?? date
+        }
+        let monday = day(-((calendar.component(.weekday, from: today) + 5) % 7), from: today)
 
-        // Volume trend: compare this week vs last week
-        if let thisMonday = currentMonday(from: today, calendar: calendar),
-           let lastMonday = calendar.date(byAdding: .day, value: -7, to: thisMonday) {
-            let thisWeekVolume = weeklyVolume(workouts: completedWorkouts, weekStart: thisMonday, calendar: calendar)
-            let lastWeekVolume = weeklyVolume(workouts: completedWorkouts, weekStart: lastMonday, calendar: calendar)
+        // Lifts already ignore first sessions, which are a baseline rather than a PR.
+        let newPRs = lifts.filter(\.isNewPR)
+        if newPRs.count > 1 { return "\(newPRs.count) new PRs in the last 7 days." }
+        if let lift = newPRs.first { return "New PR on \(lift.exercise.name): \(lift.best.label(unit: unit))." }
 
-            if lastWeekVolume > 0 && thisWeekVolume > 0 {
-                let change = ((thisWeekVolume - lastWeekVolume) / lastWeekVolume) * 100
-                if change > 5 {
-                    insights.append(ProgressInsight(
-                        icon: "arrow.up.right",
-                        message: "Your total volume is up \(Int(change))% from last week — keep pushing!",
-                        color: "sage"
-                    ))
-                } else if change < -5 {
-                    insights.append(ProgressInsight(
-                        icon: "arrow.down.right",
-                        message: "Volume dipped \(abs(Int(change)))% from last week. Rest weeks are important too.",
-                        color: "rust"
-                    ))
-                }
-            }
+        if currentStreak >= 3, currentStreak >= longestStreak {
+            return "\(currentStreak) days is your longest streak yet."
         }
 
-        // PR momentum
-        let recentPRs = user.personalRecords.filter { $0.type == .maxWeight }
-        let oneWeekAgo = calendar.date(byAdding: .day, value: -7, to: today) ?? today
-        let thirtyDaysAgo = calendar.date(byAdding: .day, value: -30, to: today) ?? today
-
-        let thisWeekPRs = recentPRs.filter { $0.achievedAt >= oneWeekAgo }
-        if let latestPR = thisWeekPRs.sorted(by: { $0.achievedAt > $1.achievedAt }).first,
-           let exerciseName = latestPR.exercise?.name {
-            let weightStr = latestPR.weight == floor(latestPR.weight) ?
-                String(format: "%.0f", latestPR.weight) :
-                String(format: "%.1f", latestPR.weight)
-            let unit = user.preferredUnits == .metric ? "kg" : "lbs"
-            insights.append(ProgressInsight(
-                icon: "trophy.fill",
-                message: "New PR on \(exerciseName) this week! \(weightStr) \(unit).",
-                color: "terracotta"
-            ))
-        } else if recentPRs.allSatisfy({ $0.achievedAt < thirtyDaysAgo }) && !recentPRs.isEmpty {
-            // Per-exercise plateau detection (60+ days without PR)
-            let sixtyDaysAgo = calendar.date(byAdding: .day, value: -60, to: today) ?? today
-            // Only lifts trained in the last 30 days: a dropped exercise isn't stalling
-            let recentlyTrainedIDs = Set(
-                completedWorkouts
-                    .filter { ($0.completedAt ?? .distantPast) >= thirtyDaysAgo }
-                    .flatMap { $0.exercises.filter { $0.sets.contains(where: \.isCompleted) } }
-                    .compactMap { $0.exercise?.id }
-            )
-            var latestPRByExercise: [UUID: (name: String, date: Date)] = [:]
-            for pr in recentPRs {
-                guard let exerciseID = pr.exercise?.id, let name = pr.exercise?.name,
-                      recentlyTrainedIDs.contains(exerciseID) else { continue }
-                if let existing = latestPRByExercise[exerciseID] {
-                    if pr.achievedAt > existing.date {
-                        latestPRByExercise[exerciseID] = (name, pr.achievedAt)
-                    }
-                } else {
-                    latestPRByExercise[exerciseID] = (name, pr.achievedAt)
-                }
-            }
-
-            if let stalest = latestPRByExercise.values
-                .filter({ $0.date < sixtyDaysAgo })
-                .sorted(by: { $0.date < $1.date })
-                .first {
-                let daysSincePR = calendar.dateComponents([.day], from: stalest.date, to: today).day ?? 0
-                insights.append(ProgressInsight(
-                    icon: "chart.line.flattrend.xyaxis",
-                    message: "No PR on \(stalest.name) in \(daysSincePR) days — consider a deload or variation.",
-                    color: "rust"
-                ))
-            } else {
-                insights.append(ProgressInsight(
-                    icon: "chart.line.uptrend.xyaxis",
-                    message: "No PRs in the last 30 days — try adding weight to your strongest lifts.",
-                    color: "rust"
-                ))
-            }
+        // Only good news: a week in progress always starts out behind the last one.
+        let thisWeek = volume(of: workouts, from: monday, to: day(7, from: monday))
+        let lastWeek = volume(of: workouts, from: day(-7, from: monday), to: monday)
+        if lastWeek > 0, thisWeek > lastWeek * 1.05 {
+            return "You've lifted \(Int((thisWeek / lastWeek - 1) * 100))% more than last week."
         }
 
-        // Consistency / adherence
-        let fourWeeksAgo = calendar.date(byAdding: .day, value: -28, to: today) ?? today
-        let recentPlans = plans.filter { !$0.isRestDay && $0.date >= fourWeeksAgo && $0.date <= today }
-        if recentPlans.count >= 8 {
-            let completed = recentPlans.filter { $0.completedWorkout != nil }.count
-            let adherence = Double(completed) / Double(recentPlans.count) * 100
-            if adherence >= 90 {
-                insights.append(ProgressInsight(
-                    icon: "checkmark.seal.fill",
-                    message: "Incredible consistency — \(Int(adherence))% plan adherence over 4 weeks!",
-                    color: "sage"
-                ))
-            }
+        if let stalled = stalledLift(lifts: lifts, records: records, today: today, monthAgo: day(-30, from: today), twoMonthsAgo: day(-60, from: today)) {
+            return "No PR on \(stalled.name) in \(stalled.days) days. A lighter week or a variation can help."
         }
 
-        // Streak milestone
-        if user.currentStreak > 0 && user.currentStreak >= user.longestStreak {
-            insights.append(ProgressInsight(
-                icon: "flame.fill",
-                message: "This is your longest streak ever at \(user.currentStreak) days!",
-                color: "terracotta"
-            ))
-        }
-
-        // Return top 2 most relevant
-        return Array(insights.prefix(2))
+        let planned = plans.filter { !$0.isRestDay && $0.date >= monday && $0.date < day(7, from: monday) }
+        let left = planned.filter { $0.date >= today && $0.completedWorkout == nil }.count
+        if left > 0 { return "\(left) \(left == 1 ? "workout" : "workouts") left in this week's plan." }
+        if !planned.isEmpty, planned.allSatisfy({ $0.completedWorkout != nil }) { return "You finished this week's plan." }
+        return nil
     }
 
-    // MARK: - Helpers
-
-    private static func currentMonday(from date: Date, calendar: Calendar) -> Date? {
-        let weekday = calendar.component(.weekday, from: date)
-        let daysBack: Int
-        if weekday == 1 {
-            daysBack = 6
-        } else {
-            daysBack = weekday - 2
+    /// The lift that has gone longest without a PR, if it's still being trained and nothing else is improving.
+    private static func stalledLift(
+        lifts: [LiftProgress], records: [PersonalRecord], today: Date, monthAgo: Date, twoMonthsAgo: Date
+    ) -> (name: String, days: Int)? {
+        let weightRecords = records.filter { $0.type == .maxWeight }
+        guard weightRecords.allSatisfy({ $0.achievedAt < monthAgo }) else { return nil }
+        // A dropped exercise isn't stalling, so only lifts done in the last month count.
+        let latest = lifts.filter { $0.lastDone >= monthAgo }.compactMap { lift -> (name: String, date: Date)? in
+            weightRecords.filter { $0.exercise?.id == lift.id }.map(\.achievedAt).max().map { (lift.exercise.name, $0) }
         }
-        return calendar.date(byAdding: .day, value: -daysBack, to: date)
+        guard let oldest = latest.filter({ $0.date < twoMonthsAgo }).min(by: { $0.date < $1.date }) else { return nil }
+        let calendar = Calendar.current
+        // Whole calendar days, so an evening PR doesn't come out a day short.
+        return (oldest.name, calendar.dateComponents([.day], from: calendar.startOfDay(for: oldest.date), to: today).day ?? 0)
     }
 
-    private static func weeklyVolume(workouts: [Workout], weekStart: Date, calendar: Calendar) -> Double {
-        let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
-        var total: Double = 0
-
-        for workout in workouts {
-            guard let completedAt = workout.completedAt,
-                  completedAt >= weekStart && completedAt < weekEnd else { continue }
-
-            for log in workout.exercises where log.status == .completed {
-                for set in log.sets where set.isCompleted && !set.isWarmup && set.bodyweightModifier != .assisted {
-                    if let weight = set.weight, let reps = set.reps {
-                        total += weight * Double(reps)
-                    }
-                }
-            }
-        }
-        return total
+    private static func volume(of workouts: [Workout], from start: Date, to end: Date) -> Double {
+        workouts
+            .filter { ($0.completedAt ?? .distantPast) >= start && ($0.completedAt ?? .distantPast) < end }
+            .flatMap(\.exercises).filter { $0.status == .completed }
+            .flatMap(\.sets).filter { $0.isCompleted && !$0.isWarmup && $0.bodyweightModifier != .assisted }
+            .reduce(0) { $0 + ($1.weight ?? 0) * Double($1.reps ?? 0) }
     }
 }
