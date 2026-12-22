@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// Detects and records personal records after workout completion.
-/// A PR is simply the highest weight ever lifted for an exercise, regardless of reps.
+/// A PR is the highest weight ever lifted for an exercise, or more reps at that weight.
 struct PRDetectionService {
 
     /// Result of PR detection for a single exercise
@@ -27,113 +27,26 @@ struct PRDetectionService {
             guard let exercise = exerciseLog.exercise,
                   exerciseLog.status == .completed else { continue }
 
-            if exercise.isBodyweight {
-                // Bodyweight PR detection: track max reps from bodyweight sets
-                let bodyweightSets = exerciseLog.sets.filter {
-                    $0.isCompleted && !$0.isWarmup && $0.reps != nil && $0.bodyweightModifier == .bodyweight
+            for (type, set) in bestSets(in: exerciseLog.sets, isBodyweight: exercise.isBodyweight) {
+                let currentPR = getCurrentPR(for: exercise, context: context, type: type)
+                guard beats(set, record: currentPR, type: type), let reps = set.reps else { continue }
+
+                let pr = PersonalRecord(
+                    exercise: exercise,
+                    weight: type == .maxReps ? 0 : (set.weight ?? 0),
+                    reps: reps,
+                    achievedAt: workout.completedAt ?? Date(),
+                    setLogID: set.id
+                )
+                if type == .maxReps {
+                    pr.type = .maxReps
+                    pr.value = Double(reps)
                 }
+                pr.user = user
+                context.insert(pr)
 
-                // Also detect weight PRs for weighted sets (existing logic)
-                let weightedSets = exerciseLog.sets.filter {
-                    $0.isCompleted && !$0.isWarmup && $0.weight != nil && $0.reps != nil && $0.bodyweightModifier == .weighted
-                }
-
-                // Skip assisted sets — no PRs
-
-                // Bodyweight max reps PR
-                if let bestRepsSet = bodyweightSets.max(by: { ($0.reps ?? 0) < ($1.reps ?? 0) }),
-                   let bestReps = bestRepsSet.reps {
-                    let currentPR = getCurrentPR(for: exercise, user: user, context: context, type: .maxReps)
-                    let currentReps = currentPR?.reps ?? 0
-
-                    if bestReps > currentReps {
-                        let pr = PersonalRecord(
-                            exercise: exercise,
-                            weight: 0,
-                            reps: bestReps,
-                            achievedAt: workout.completedAt ?? Date(),
-                            setLogID: bestRepsSet.id
-                        )
-                        pr.type = .maxReps
-                        pr.value = Double(bestReps)
-                        pr.user = user
-                        context.insert(pr)
-
-                        if currentPR != nil {
-                            results.append(PRResult(exercise: exercise, newPR: pr))
-                        }
-                    }
-                }
-
-                // Weighted bodyweight PR (e.g., weighted pull-ups with +25 lbs)
-                if !weightedSets.isEmpty {
-                    var bestWeightSet: SetLog?
-                    var bestWeight: Double = 0
-                    for set in weightedSets {
-                        guard let weight = set.weight else { continue }
-                        if weight > bestWeight || (weight == bestWeight && (set.reps ?? 0) > (bestWeightSet?.reps ?? 0)) {
-                            bestWeight = weight
-                            bestWeightSet = set
-                        }
-                    }
-                    if let set = bestWeightSet {
-                        let currentPR = getCurrentPR(for: exercise, user: user, context: context, type: .maxWeight)
-                        let currentValue = currentPR?.value ?? 0
-                        let currentReps = currentPR?.reps ?? 0
-                        if bestWeight > currentValue || (bestWeight == currentValue && (set.reps ?? 0) > currentReps),
-                           let weight = set.weight, let reps = set.reps {
-                            let pr = PersonalRecord(
-                                exercise: exercise,
-                                weight: weight,
-                                reps: reps,
-                                achievedAt: workout.completedAt ?? Date(),
-                                setLogID: set.id
-                            )
-                            pr.user = user
-                            context.insert(pr)
-
-                            if currentPR != nil {
-                                results.append(PRResult(exercise: exercise, newPR: pr))
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Standard exercise PR detection (unchanged)
-                let completedSets = exerciseLog.sets.filter { $0.isCompleted && !$0.isWarmup && $0.weight != nil && $0.reps != nil }
-                guard !completedSets.isEmpty else { continue }
-
-                var bestWeightSet: SetLog?
-                var bestWeight: Double = 0
-
-                for set in completedSets {
-                    guard let weight = set.weight else { continue }
-                    if weight > bestWeight || (weight == bestWeight && (set.reps ?? 0) > (bestWeightSet?.reps ?? 0)) {
-                        bestWeight = weight
-                        bestWeightSet = set
-                    }
-                }
-
-                guard let set = bestWeightSet else { continue }
-
-                let currentPR = getCurrentPR(for: exercise, user: user, context: context)
-                let currentValue = currentPR?.value ?? 0
-                let currentReps = currentPR?.reps ?? 0
-                if bestWeight > currentValue || (bestWeight == currentValue && (set.reps ?? 0) > currentReps),
-                   let weight = set.weight, let reps = set.reps {
-                    let pr = PersonalRecord(
-                        exercise: exercise,
-                        weight: weight,
-                        reps: reps,
-                        achievedAt: workout.completedAt ?? Date(),
-                        setLogID: set.id
-                    )
-                    pr.user = user
-                    context.insert(pr)
-
-                    if currentPR != nil {
-                        results.append(PRResult(exercise: exercise, newPR: pr))
-                    }
+                if currentPR != nil {
+                    results.append(PRResult(exercise: exercise, newPR: pr))
                 }
             }
         }
@@ -146,24 +59,89 @@ struct PRDetectionService {
         return results
     }
 
-    /// Gets the current PR for an exercise, optionally filtered by type
-    private static func getCurrentPR(
-        for exercise: Exercise,
-        user: User,
-        context: ModelContext,
-        type: PRType = .maxWeight
-    ) -> PersonalRecord? {
+    // MARK: - The PR rule
+
+    /// The best finished working set of each kind that can hold a record: heaviest weight, then
+    /// most reps at it. Bodyweight exercises keep separate records for reps without added
+    /// weight and for added weight; assisted sets never count. On a tie the earlier set wins.
+    static func bestSets(in sets: [SetLog], isBodyweight: Bool) -> [(type: PRType, set: SetLog)] {
+        let finished = sets
+            .filter { $0.isCompleted && !$0.isWarmup && $0.reps != nil }
+            .sorted { $0.setNumber < $1.setNumber }
+
+        func heaviest(_ sets: [SetLog]) -> SetLog? {
+            sets.filter { $0.weight != nil }
+                .max { ($0.weight ?? 0, $0.reps ?? 0) < ($1.weight ?? 0, $1.reps ?? 0) }
+        }
+
+        guard isBodyweight else {
+            return heaviest(finished).map { [(.maxWeight, $0)] } ?? []
+        }
+        let mostReps = finished
+            .filter { $0.bodyweightModifier == .bodyweight }
+            .max { ($0.reps ?? 0) < ($1.reps ?? 0) }
+        let weighted = heaviest(finished.filter { $0.bodyweightModifier == .weighted })
+        return [mostReps.map { (.maxReps, $0) }, weighted.map { (.maxWeight, $0) }].compactMap { $0 }
+    }
+
+    /// The record to beat. Several can share a weight, so reps break the tie.
+    static func bestRecord(in records: [PersonalRecord], type: PRType) -> PersonalRecord? {
+        records.filter { $0.type == type }.max { ($0.value, $0.reps) < ($1.value, $1.reps) }
+    }
+
+    /// Whether the set beats the record, or sets the first one when there's none yet.
+    private static func beats(_ set: SetLog, record: PersonalRecord?, type: PRType) -> Bool {
+        let reps = set.reps ?? 0
+        if type == .maxReps { return reps > (record?.reps ?? 0) }
+        return (set.weight ?? 0, reps) > (record?.value ?? 0, record?.reps ?? 0)
+    }
+
+    // MARK: - During a workout
+
+    /// A set that's a PR so far in the workout in progress. Nothing is saved until the
+    /// workout ends, when `detectAndSavePRs` applies the same rule.
+    struct LivePR {
+        let set: SetLog
+        let type: PRType
+        let previous: PersonalRecord
+
+        /// How far past the old record it went, e.g. "+5 lbs over your best".
+        func gain(unit: String) -> String {
+            let reps = (set.reps ?? 0) - previous.reps
+            let repsText = "+\(reps) \(reps == 1 ? "rep" : "reps")"
+            if type == .maxReps { return "\(repsText) over your best" }
+
+            let weight = set.weight ?? 0
+            if weight > previous.value { return "+\(format(weight - previous.value)) \(unit) over your best" }
+            return "\(repsText) at \(format(weight)) \(unit)"
+        }
+
+        private func format(_ weight: Double) -> String {
+            weight == floor(weight) ? "\(Int(weight))" : String(format: "%.1f", weight)
+        }
+    }
+
+    /// The PRs among an exercise's sets so far: at most one per kind of record, and none
+    /// without an earlier record to beat.
+    static func livePRs(in sets: [SetLog], isBodyweight: Bool, records: [PersonalRecord]) -> [LivePR] {
+        bestSets(in: sets, isBodyweight: isBodyweight).compactMap { type, set in
+            guard let previous = bestRecord(in: records, type: type),
+                  beats(set, record: previous, type: type) else { return nil }
+            return LivePR(set: set, type: type, previous: previous)
+        }
+    }
+
+    /// Gets the current PR of the given type for an exercise
+    private static func getCurrentPR(for exercise: Exercise, context: ModelContext, type: PRType) -> PersonalRecord? {
         let exerciseID = exercise.id
 
         // Fetch all PRs for this exercise, filter to requested type in memory
         let descriptor = FetchDescriptor<PersonalRecord>(
             predicate: #Predicate<PersonalRecord> { pr in
                 pr.exercise?.id == exerciseID
-            },
-            sortBy: [SortDescriptor(\.value, order: .reverse)]
+            }
         )
-
-        return (try? context.fetch(descriptor))?.first { $0.type == type }
+        return bestRecord(in: (try? context.fetch(descriptor)) ?? [], type: type)
     }
 
     /// One-time migration: fixes reps on existing PRs that may have stored the wrong set's reps.

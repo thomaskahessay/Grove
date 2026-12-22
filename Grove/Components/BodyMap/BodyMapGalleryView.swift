@@ -151,6 +151,8 @@ struct BodyMapGalleryView: View {
             assert(lift("Chest Dips").best.weight == 30, "Less assistance is better")
             assert(lift("Chest Dips").trendLabel(unit: "lbs") == "20 lbs less assist in 8 weeks")
 
+            Self.checkPRs(context: context)
+
             func headline(_ workouts: [Workout] = [], lifts: [LiftProgress] = [], records: [PersonalRecord] = [],
                           plans: [WorkoutPlan] = [], streak: Int = 0, now: Date = .now) -> String? {
                 ProgressInsightsEngine.headline(lifts: lifts, records: records, workouts: workouts, plans: plans,
@@ -184,6 +186,65 @@ struct BodyMapGalleryView: View {
             assert(typical[.quads].sets == 0 && typical[.quads].lastTrained != nil)
             assert(everything[.glutes].sets == 11 && everything[.hamstrings].sets == 9)
             assert(resting.isResting)
+        }
+
+        /// The badge during a workout and the PRs saved at the end must always agree.
+        private static func checkPRs(context: ModelContext) {
+            typealias Entry = (weight: Double?, reps: Int, mode: BodyweightModifier)
+            let user = User(appleUserID: "gallery")
+            context.insert(user)
+
+            /// Checks live PRs for `sets` (positions, 0-based) and returns what each line says.
+            func live(_ sets: [Entry], records: [Entry] = [], bodyweight: Bool = false,
+                      edit: ([SetLog]) -> Void = { _ in }) -> [Int: String] {
+                let exercise = Exercise(name: "PR Check", muscleGroup: .chest, isBuiltIn: false)
+                exercise.isBodyweight = bodyweight
+                context.insert(exercise)
+                let saved = records.map { entry in
+                    let record = PersonalRecord(exercise: exercise, weight: entry.weight ?? 0, reps: entry.reps, achievedAt: .distantPast)
+                    if entry.mode == .bodyweight { record.type = .maxReps; record.value = Double(entry.reps) }
+                    context.insert(record)
+                    return record
+                }
+                let workout = Workout(name: "PR Check")
+                context.insert(workout)
+                let log = ExerciseLog(exercise: exercise, orderIndex: 0)
+                context.insert(log)
+                log.workout = workout
+                log.status = .completed
+                let logged = sets.enumerated().map { index, entry in
+                    let set = SetLog(setNumber: index + 1, weight: entry.weight, reps: entry.reps, bodyweightModifier: entry.mode)
+                    context.insert(set)
+                    set.isCompleted = true
+                    set.exerciseLog = log
+                    return set
+                }
+                edit(logged)
+                let found = PRDetectionService.livePRs(in: log.sets, isBodyweight: bodyweight, records: saved)
+                let final = PRDetectionService.detectAndSavePRs(for: workout, user: user, context: context)
+                assert(Set(found.map(\.set.id)) == Set(final.compactMap(\.newPR.setLogID)), "Badge and summary disagree")
+                return Dictionary(uniqueKeysWithValues: found.map { ($0.set.setNumber - 1, $0.gain(unit: "lbs")) })
+            }
+            func lift(_ weight: Double, _ reps: Int) -> Entry { (weight, reps, .none) }
+            func body(_ reps: Int) -> Entry { (nil, reps, .bodyweight) }
+            func added(_ weight: Double, _ reps: Int) -> Entry { (weight, reps, .weighted) }
+
+            assert(live([lift(190, 3)], records: [lift(185, 5)]) == [0: "+5 lbs over your best"], "Heavier for fewer reps")
+            assert(live([lift(187.5, 5)], records: [lift(185, 5)]) == [0: "+2.5 lbs over your best"])
+            assert(live([lift(185, 6)], records: [lift(185, 5)]) == [0: "+1 rep at 185 lbs"])
+            assert(live([lift(185, 5), lift(180, 12)], records: [lift(185, 5)]).isEmpty, "Matching isn't beating")
+            assert(live([lift(500, 5)]).isEmpty, "A first time is a baseline")
+            assert(live([lift(190, 5), lift(195, 3), lift(190, 8)], records: [lift(185, 5)]) == [1: "+10 lbs over your best"], "Only the best set")
+            assert(live([lift(190, 5), lift(190, 5)], records: [lift(185, 5)]) == [0: "+5 lbs over your best"], "First of a tie")
+            // Two records share a weight: the one with more reps is the one to beat, in either order.
+            assert(live([lift(100, 6)], records: [lift(100, 5), lift(100, 8)]).isEmpty)
+            assert(live([lift(100, 6)], records: [lift(100, 8), lift(100, 5)]).isEmpty)
+            assert(live([lift(190, 5), lift(195, 5)], records: [lift(185, 5)]) { $0[1].isCompleted = false } == [0: "+5 lbs over your best"], "Unchecking moves it back")
+            assert(live([lift(300, 5)], records: [lift(185, 5)]) { $0[0].isWarmup = true }.isEmpty)
+            assert(live([lift(300, 5)], records: [lift(185, 5)]) { $0[0].reps = nil }.isEmpty)
+            assert(live([body(12), added(30, 5)], records: [body(10), added(25, 5)], bodyweight: true)
+                   == [0: "+2 reps over your best", 1: "+5 lbs over your best"], "Separate records")
+            assert(live([(20, 30, .assisted)], records: [body(10), added(25, 5)], bodyweight: true).isEmpty)
         }
 
         private static func checkMuscles(all: [Exercise], context: ModelContext) {

@@ -448,7 +448,8 @@ struct ExerciseFullScreenCard: View {
     var onNameVisibilityChanged: ((Bool) -> Void)? = nil
 
     @State private var focusedSetID: UUID?
-    @State private var exercisePR: PersonalRecord?
+    /// Saved records for this exercise, from before this workout.
+    @State private var records: [PersonalRecord] = []
     @State private var bodyweightMode: BodyweightModifier = .bodyweight
     @State private var previousNotes: [ExerciseNoteEntry] = []
     @State private var lastSessionSets: [WorkoutSessionManager.LoggedSet] = []
@@ -457,6 +458,26 @@ struct ExerciseFullScreenCard: View {
 
     private var isBodyweightExercise: Bool {
         exerciseLog.exercise?.isBodyweight ?? false
+    }
+
+    private var livePRs: [PRDetectionService.LivePR] {
+        PRDetectionService.livePRs(in: exerciseLog.sets, isBodyweight: isBodyweightExercise, records: records)
+    }
+
+    /// The number to beat: the record, or the set that just beat it.
+    private func recordText(_ livePRs: [PRDetectionService.LivePR]) -> String? {
+        func text(for type: PRType) -> String? {
+            let live = livePRs.first { $0.type == type }?.set
+            let saved = PRDetectionService.bestRecord(in: records, type: type)
+            guard let reps = live?.reps ?? saved?.reps else { return nil }
+            if type == .maxReps { return "PR: \(reps) reps" }
+            let weight = live?.weight ?? saved?.weight ?? 0
+            let weightText = weight == floor(weight) ? "\(Int(weight))" : String(format: "%.1f", weight)
+            return "PR: \(weightText) \(unitLabel) x \(reps)"
+        }
+        guard isBodyweightExercise else { return text(for: .maxWeight) }
+        // Reps and added weight are separate records; show the one these sets are chasing.
+        return (bodyweightMode == .weighted ? text(for: .maxWeight) : nil) ?? text(for: .maxReps)
     }
 
     /// Stores an empty note as nil so it doesn't count as a note in history.
@@ -522,6 +543,7 @@ struct ExerciseFullScreenCard: View {
     }
 
     var body: some View {
+        let livePRs = livePRs
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 24) {
@@ -541,21 +563,16 @@ struct ExerciseFullScreenCard: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
 
-                        if let pr = exercisePR {
+                        if let recordText = recordText(livePRs) {
                             HStack(spacing: 4) {
                                 Image(systemName: "trophy.fill")
-                                    .font(.caption)
-                                if pr.type == .maxReps {
-                                    Text("PR: \(pr.reps) reps")
-                                        .font(.caption)
-                                        .fontWeight(.medium)
-                                } else {
-                                    Text("PR: \(pr.weight.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(pr.weight)) : String(format: "%.1f", pr.weight)) \(unitLabel) x \(pr.reps)")
-                                        .font(.caption)
-                                        .fontWeight(.medium)
-                                }
+                                Text(recordText)
+                                    .fontWeight(.medium)
+                                    .contentTransition(.numericText())
                             }
+                            .font(.caption)
                             .foregroundStyle(Color.groveTerracotta)
+                            .animation(.snappy, value: recordText)
                         }
 
                         // Set progress bar (excludes warmup sets)
@@ -682,6 +699,10 @@ struct ExerciseFullScreenCard: View {
                                 } : nil,
                                 onSetStatusChanged: {
                                     updateExerciseStatus()
+                                    // Read again: the set was only just checked off.
+                                    if setLog.isCompleted, self.livePRs.contains(where: { $0.set.id == setLog.id }) {
+                                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                    }
                                 },
                                 onWarmupToggled: {
                                     moveWarmupsToTop()
@@ -693,7 +714,8 @@ struct ExerciseFullScreenCard: View {
                                 lastSessionReps: lastSessionSet(for: setLog)?.reps,
                                 isBodyweightExercise: isBodyweightExercise,
                                 suggestedWeight: setLog.isWarmup ? nil : setLog.suggestedWeight,
-                                suggestedReps: setLog.isWarmup ? nil : setLog.suggestedReps
+                                suggestedReps: setLog.isWarmup ? nil : setLog.suggestedReps,
+                                prGain: livePRs.first { $0.set.id == setLog.id }?.gain(unit: unitLabel)
                             )
                             .id(setLog.id)
 
@@ -805,12 +827,7 @@ struct ExerciseFullScreenCard: View {
             let descriptor = FetchDescriptor<PersonalRecord>(
                 predicate: #Predicate<PersonalRecord> { $0.exercise?.id == exerciseID }
             )
-            let prType: PRType = isBodyweightExercise ? .maxReps : .maxWeight
-            let records = ((try? modelContext.fetch(descriptor)) ?? []).filter { $0.type == prType }
-            exercisePR = records.max { a, b in
-                if a.value != b.value { return a.value < b.value }
-                return a.reps < b.reps
-            }
+            records = (try? modelContext.fetch(descriptor)) ?? []
 
             // Initialize bodyweight mode from existing sets
             if isBodyweightExercise {
@@ -1037,6 +1054,11 @@ struct SetRowView: View {
     var isBodyweightExercise: Bool = false
     var suggestedWeight: Double? = nil
     var suggestedReps: Int? = nil
+    /// How far this set beat the old record, while it's the exercise's PR.
+    var prGain: String? = nil
+
+    /// Terracotta for a PR, like the header's record and the summary.
+    private var completedColor: Color { prGain == nil ? .groveSage : .groveTerracotta }
 
     @State private var weightText: String = ""
     @State private var repsText: String = ""
@@ -1116,7 +1138,7 @@ struct SetRowView: View {
             } else {
                 Text("\(setNumber)")
                     .font(.headline)
-                    .foregroundStyle(setLog.isCompleted ? Color.groveSage : .secondary)
+                    .foregroundStyle(setLog.isCompleted ? completedColor : .secondary)
                     .frame(width: 24)
             }
 
@@ -1257,13 +1279,29 @@ struct SetRowView: View {
             } label: {
                 Image(systemName: setLog.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(setLog.isCompleted ? Color.groveSage : .secondary)
+                    .foregroundStyle(setLog.isCompleted ? completedColor : .secondary)
             }
             .buttonStyle(.plain)
 
         }
 
-        if setLog.isCompleted, lastSessionWeight != nil || lastSessionReps != nil {
+        if let prGain {
+            // Replaces the last-session comparison: going heavier for fewer reps is a PR,
+            // and "-2 reps" would say otherwise.
+            HStack(spacing: 4) {
+                Spacer().frame(width: 36)
+                Image(systemName: "trophy.fill")
+                    .transition(.scale(scale: 0.1).combined(with: .opacity))
+                Text("New PR · \(prGain)")
+                    .fontWeight(.semibold)
+                Spacer()
+            }
+            .font(.caption)
+            .foregroundStyle(Color.groveTerracotta)
+            .padding(.top, 2)
+            .accessibilityElement(children: .combine)
+            .transition(.scale(scale: 0.8, anchor: .leading).combined(with: .opacity))
+        } else if setLog.isCompleted, lastSessionWeight != nil || lastSessionReps != nil {
             // Session-over-session comparison badge
             HStack(spacing: 4) {
                 Spacer().frame(width: 36)
@@ -1339,7 +1377,7 @@ struct SetRowView: View {
         .background(
             setLog.isWarmup
                 ? Color.groveWarmSand.opacity(setLog.isCompleted ? 0.15 : 0.08)
-                : (setLog.isCompleted ? Color.groveSage.opacity(0.1) : Color.groveCardBackground)
+                : (setLog.isCompleted ? completedColor.opacity(prGain == nil ? 0.1 : 0.14) : Color.groveCardBackground)
         )
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
@@ -1348,6 +1386,12 @@ struct SetRowView: View {
                     .stroke(Color.groveWarmSand.opacity(0.3), lineWidth: 1)
                 : nil
         )
+        .overlay {
+            if prGain != nil {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.groveTerracotta.opacity(0.6), lineWidth: 1)
+            }
+        }
         .contextMenu {
             Button {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
@@ -1368,6 +1412,7 @@ struct SetRowView: View {
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: setLog.isWarmup)
+        .animation(.spring(duration: 0.45, bounce: 0.45), value: prGain)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: weightFocused)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: repsFocused)
         .onAppear {
