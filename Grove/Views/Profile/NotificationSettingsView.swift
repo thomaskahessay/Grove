@@ -133,6 +133,13 @@ struct NotificationSettingsView: View {
                             socialService.updatePushPreferences(from: user)
                         }
                     ))
+                    Toggle("Sunlight Received", isOn: Binding(
+                        get: { user.notifySunlightReceived },
+                        set: {
+                            user.notifySunlightReceived = $0
+                            socialService.updatePushPreferences(from: user)
+                        }
+                    ))
                     Toggle("Connection Milestones", isOn: Binding(
                         get: { user.notifyConnectionMilestone },
                         set: { user.notifyConnectionMilestone = $0 }
@@ -141,7 +148,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Social")
             } footer: {
-                Text("Watering Reminders send one evening nudge if friends posted today and you haven't watered yet. Instant alerts when a friend finishes come from Friend Activity. Seed Received alerts you when someone plants a seed on your post. Connection Milestones celebrate when your roots grow deeper.")
+                Text("Watering Reminders send one evening nudge if friends posted today and you haven't watered yet. Instant alerts when a friend finishes come from Friend Activity. Seed Received alerts you when someone plants a seed on your post, and Sunlight Received when someone sends it sunlight. Connection Milestones celebrate when your roots grow deeper.")
             }
 
             friendAlertStatusSection
@@ -187,7 +194,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Quiet Hours")
             } footer: {
-                Text("Friend Activity and Seed Received are delivered instantly by iCloud, so quiet hours don't apply to them. Use a Focus mode to silence them.")
+                Text("Friend Activity, Seed Received and Sunlight Received are delivered instantly by iCloud, so quiet hours don't apply to them. Use a Focus mode to silence them.")
             }
         }
         .navigationTitle("Notifications")

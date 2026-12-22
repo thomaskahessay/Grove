@@ -3,7 +3,7 @@ import CloudKit
 /// Reconciles the CKQuerySubscriptions that back Grove's social push notifications
 /// against what actually exists on the CloudKit server.
 ///
-/// - Friend activity and seeds are *visible* pushes: APNs shows them directly, so they
+/// - Friend activity, seeds and sunlight are *visible* pushes: APNs shows them directly, so they
 ///   arrive promptly even when the app is suspended or force-quit. There is one
 ///   subscription per friend so the predicate only matches friends, and the friend's
 ///   display name is baked into the alert title (records don't carry sender names).
@@ -30,6 +30,7 @@ enum CloudKitSubscriptionManager {
         let friends: [Friend]
         let friendActivityEnabled: Bool
         let seedsEnabled: Bool
+        let sunlightEnabled: Bool
 
         /// Stable fingerprint of everything that affects the desired subscription set.
         var signature: String {
@@ -37,7 +38,7 @@ enum CloudKitSubscriptionManager {
                 .sorted { $0.id < $1.id }
                 .map { "\($0.id)=\($0.name)" }
                 .joined(separator: ";")
-            return "v4|\(myAppleUserID)|fa:\(friendActivityEnabled)|seed:\(seedsEnabled)|\(friendPart)"
+            return "v5|\(myAppleUserID)|fa:\(friendActivityEnabled)|seed:\(seedsEnabled)|sun:\(sunlightEnabled)|\(friendPart)"
         }
     }
 
@@ -48,12 +49,14 @@ enum CloudKitSubscriptionManager {
     static let testInteractionType = "pushTest"
     nonisolated private static let friendWorkoutPrefix = "grove.sub.friendWorkout.v2."
     nonisolated private static let seedPrefix = "grove.sub.seed.v2."
-    /// `Interaction` field carried in seed pushes so a tap can open the post directly.
+    nonisolated private static let sunlightPrefix = "grove.sub.sunlight.v1."
+    /// `Interaction` field carried in seed and sunlight pushes so a tap can open the post directly.
     nonisolated private static let workoutRecordNameKey = "workoutRecordName"
     private static let ownedPrefix = "grove.sub."
 
     private static let friendWorkoutAlertKey = "GROVE_PUSH_FRIEND_WORKOUT"
     private static let seedAlertKey = "GROVE_PUSH_SEED"
+    private static let sunlightAlertKey = "GROVE_PUSH_SUNLIGHT"
     private static let testAlertKey = "GROVE_PUSH_TEST"
 
     private static let verifiedSignatureKey = "grove_ckSubscriptionSignature"
@@ -145,8 +148,8 @@ enum CloudKitSubscriptionManager {
 
     // MARK: - Tap Routing
 
-    /// Where a tapped push from one of Grove's subscriptions should go. Friend-workout and
-    /// seed subscriptions are per friend, so the friend's ID is the subscription ID's suffix.
+    /// Where a tapped push from one of Grove's subscriptions should go. Friend-workout,
+    /// seed and sunlight subscriptions are per friend, so the friend's ID is the subscription ID's suffix.
     nonisolated static func route(
         subscriptionID: String,
         recordName: String,
@@ -157,9 +160,9 @@ enum CloudKitSubscriptionManager {
             let friendID = String(subscriptionID.dropFirst(friendWorkoutPrefix.count))
             return .post(recordName: recordName, authorID: friendID)
         }
-        if subscriptionID.hasPrefix(seedPrefix) {
-            let friendID = String(subscriptionID.dropFirst(seedPrefix.count))
-            // Seeds are left on your own posts. Pushes from subscriptions created before
+        if let prefix = [seedPrefix, sunlightPrefix].first(where: subscriptionID.hasPrefix) {
+            let friendID = String(subscriptionID.dropFirst(prefix.count))
+            // Seeds and sunlight are left on your own posts. Pushes from subscriptions created before
             // the field was added to the payload don't carry it: look the seed up instead.
             if let postName = recordFields[workoutRecordNameKey] as? String, !postName.isEmpty {
                 return .post(recordName: postName, authorID: nil)
@@ -266,6 +269,9 @@ enum CloudKitSubscriptionManager {
             if configuration.seedsEnabled {
                 subscriptions.append(makeSeedSubscription(friend: friend, recipientID: configuration.myAppleUserID))
             }
+            if configuration.sunlightEnabled {
+                subscriptions.append(makeSunlightSubscription(friend: friend, recipientID: configuration.myAppleUserID))
+            }
         }
         return subscriptions
     }
@@ -327,22 +333,40 @@ enum CloudKitSubscriptionManager {
     }
 
     private static func makeSeedSubscription(friend: Friend, recipientID: String) -> CKQuerySubscription {
+        makeInteractionAlert(
+            type: .seed, idPrefix: seedPrefix, alertKey: seedAlertKey, alertArgs: ["message"],
+            friend: friend, recipientID: recipientID
+        )
+    }
+
+    private static func makeSunlightSubscription(friend: Friend, recipientID: String) -> CKQuerySubscription {
+        makeInteractionAlert(
+            type: .sunlight, idPrefix: sunlightPrefix, alertKey: sunlightAlertKey, alertArgs: nil,
+            friend: friend, recipientID: recipientID
+        )
+    }
+
+    /// A visible push for one kind of interaction from one friend.
+    private static func makeInteractionAlert(
+        type: InteractionType, idPrefix: String, alertKey: String, alertArgs: [String]?,
+        friend: Friend, recipientID: String
+    ) -> CKQuerySubscription {
         let predicate = NSPredicate(
             format: "recipientID == %@ AND senderID == %@ AND type == %@",
-            recipientID, friend.id, InteractionType.seed.rawValue
+            recipientID, friend.id, type.rawValue
         )
         let subscription = CKQuerySubscription(
             recordType: "Interaction",
             predicate: predicate,
-            subscriptionID: seedPrefix + friend.id,
+            subscriptionID: idPrefix + friend.id,
             options: [.firesOnRecordCreation]
         )
         let info = CKSubscription.NotificationInfo()
         info.title = friend.name
-        info.alertLocalizationKey = seedAlertKey
-        info.alertLocalizationArgs = ["message"]
+        info.alertLocalizationKey = alertKey
+        info.alertLocalizationArgs = alertArgs
         info.soundName = "default"
-        // Lets a tap open the post the seed was left on without a CloudKit fetch.
+        // Lets a tap open the post it was left on without a CloudKit fetch.
         info.desiredKeys = [workoutRecordNameKey]
         subscription.notificationInfo = info
         return subscription
@@ -356,7 +380,7 @@ enum CloudKitSubscriptionManager {
         let b = desired.notificationInfo
         return a?.title == b?.title
             && a?.alertLocalizationKey == b?.alertLocalizationKey
-            && a?.alertLocalizationArgs == b?.alertLocalizationArgs
+            && (a?.alertLocalizationArgs ?? []) == (b?.alertLocalizationArgs ?? [])
             && a?.soundName == b?.soundName
             && a?.shouldSendContentAvailable == b?.shouldSendContentAvailable
             && (a?.desiredKeys ?? []) == (b?.desiredKeys ?? [])

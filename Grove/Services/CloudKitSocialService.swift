@@ -219,6 +219,7 @@ class CloudKitSocialService {
     private struct PushPreferences {
         let friendActivity: Bool
         let seeds: Bool
+        let sunlight: Bool
     }
     private var pushPreferences: PushPreferences?
     private var friendsListIsComplete = false
@@ -800,11 +801,13 @@ class CloudKitSocialService {
     // MARK: - Push Subscriptions
 
     /// Updates the notification toggles that decide which push subscriptions exist, then
-    /// syncs. Call after changing `notifyFriendActivity` / `notifySeedReceived`.
+    /// syncs. Call after changing `notifyFriendActivity`, `notifySeedReceived`
+    /// or `notifySunlightReceived`.
     func updatePushPreferences(from user: User) {
         pushPreferences = PushPreferences(
             friendActivity: user.notifyFriendActivity,
-            seeds: user.notifySeedReceived
+            seeds: user.notifySeedReceived,
+            sunlight: user.notifySunlightReceived
         )
         Task { await syncPushSubscriptions() }
     }
@@ -835,7 +838,8 @@ class CloudKitSocialService {
             myAppleUserID: myAppleUserID,
             friends: friends.map { .init(id: $0.id, name: $0.displayName) },
             friendActivityEnabled: pushPreferences.friendActivity,
-            seedsEnabled: pushPreferences.seeds
+            seedsEnabled: pushPreferences.seeds,
+            sunlightEnabled: pushPreferences.sunlight
         )
     }
 
@@ -1717,14 +1721,38 @@ class CloudKitSocialService {
 
     /// Send sunlight (requires an earned workout)
     func sendSunlight(to workoutRecordName: String, recipientID: String, fromWorkoutRecordName: String) async -> Bool {
-        guard beginWrite() else { return false }
-        defer { endWrite() }
-        guard let myAppleUserID else { return false }
-
         // Check local set first (prevents rapid-tap duplicates)
         guard !usedSunlightSources.contains(fromWorkoutRecordName) else { return false }
+        switch await deliverSunlight(to: workoutRecordName, recipientID: recipientID, fromWorkoutRecordName: fromWorkoutRecordName) {
+        case .sent: return true
+        case .alreadySunlit: return false
+        case .failed(let failure):
+            self.error = "Could not send sunlight: \(failure.message)"
+            return false
+        }
+    }
+
+    enum SunlightResult: Sendable {
+        case sent
+        /// This user already gave that post sunlight, so there's nothing to send.
+        case alreadySunlit
+        case failed(PostUploadFailure)
+    }
+
+    /// One attempt at sending sunlight. Safe to repeat: the record's ID comes from the
+    /// workout that earned it, so CloudKit refuses a second one. That's also why this doesn't
+    /// check `usedSunlightSources`, which is set before the save and so can't tell a sunlight
+    /// that arrived from one the app was closed in the middle of sending.
+    func deliverSunlight(to workoutRecordName: String, recipientID: String, fromWorkoutRecordName: String) async -> SunlightResult {
+        guard beginWrite() else {
+            return .failed(PostUploadFailure(message: "Your account is being deleted.", isTransient: true, retryAfter: nil))
+        }
+        defer { endWrite() }
+        guard let myAppleUserID else {
+            return .failed(PostUploadFailure(message: "Your Grove profile hasn't synced yet.", isTransient: true, retryAfter: nil))
+        }
         // One sunlight per post from each person, matching the feed's sunlight button.
-        guard interactionsByWorkout[workoutRecordName]?.iSunlit != true else { return false }
+        guard interactionsByWorkout[workoutRecordName]?.iSunlit != true else { return .alreadySunlit }
 
         // Mark as used immediately to block concurrent sends
         usedSunlightSources.insert(fromWorkoutRecordName)
@@ -1739,7 +1767,11 @@ class CloudKitSocialService {
         availableSunlightCount = max(0, availableSunlightCount - 1)
 
         do {
-            let record = CKRecord(recordType: RecordType.interaction)
+            #if DEBUG
+            if try PostRetryQueue.debugFakeSunlight() { return .sent }
+            #endif
+            let recordID = CKRecord.ID(recordName: "sunlight-\(fromWorkoutRecordName)")
+            let record = CKRecord(recordType: RecordType.interaction, recordID: recordID)
             record["type"] = "sunlight" as CKRecordValue
             record["senderID"] = myAppleUserID as CKRecordValue
             record["recipientID"] = recipientID as CKRecordValue
@@ -1747,17 +1779,26 @@ class CloudKitSocialService {
             record["senderWorkoutRecordName"] = fromWorkoutRecordName as CKRecordValue
             record["createdAt"] = Date() as CKRecordValue
             try await publicDB.save(record)
-            return true
+            return .sent
         } catch {
+            // This workout's sunlight already exists: usually an earlier attempt that did
+            // arrive, otherwise it went to a different post.
+            let isSpent = (error as? CKError)?.code == .serverRecordChanged
+            if isSpent {
+                let sentTo = (error as? CKError)?.serverRecord?["workoutRecordName"] as? String
+                if sentTo == nil || sentTo == workoutRecordName { return .sent }
+            }
             // Revert optimistic update
-            usedSunlightSources.remove(fromWorkoutRecordName)
+            if !isSpent { usedSunlightSources.remove(fromWorkoutRecordName) }
             summary.sunlightCount -= 1
             summary.iSunlit = false
             summary.sunlighters.removeAll { $0.senderID == myAppleUserID }
             interactionsByWorkout[workoutRecordName] = summary
+            if isSpent {
+                return .failed(PostUploadFailure(message: "This workout's sunlight was already sent.", isTransient: false, retryAfter: nil))
+            }
             availableSunlightCount += 1
-            self.error = "Could not send sunlight: \(error.localizedDescription)"
-            return false
+            return .failed(Self.uploadFailure(for: error))
         }
     }
 
@@ -1836,9 +1877,12 @@ class CloudKitSocialService {
             usedWorkoutNames = []
         }
 
-        // Available = my shared workouts minus those already used as sunlight source
+        // Available = my shared workouts minus those already used as sunlight source, or
+        // whose sunlight is still on its way to someone
         usedSunlightSources = usedWorkoutNames
-        availableSunlightCount = myWorkoutRecordNames.filter { !usedWorkoutNames.contains($0) }.count
+        availableSunlightCount = myWorkoutRecordNames.filter {
+            !usedWorkoutNames.contains($0) && !postQueue.isSendingSunlight(from: $0)
+        }.count
     }
 
     /// Get the record name of the user's most recent unused shared workout from today (for sunlight sending)
@@ -1855,7 +1899,7 @@ class CloudKitSocialService {
         for (_, result) in results {
             guard let record = try? result.get() else { continue }
             let name = record.recordID.recordName
-            if !usedSunlightSources.contains(name) {
+            if !usedSunlightSources.contains(name) && !postQueue.isSendingSunlight(from: name) {
                 return name
             }
         }
