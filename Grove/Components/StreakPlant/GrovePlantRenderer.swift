@@ -30,8 +30,8 @@ enum GrovePlantRenderer {
     enum Part { case plant, surroundings }
 
     static func draw(_ part: Part, context: inout GraphicsContext, size: CGSize, stage: PlantStage, style: PlantStyle,
-                     elapsed: TimeInterval, sway: CGFloat, showsGround: Bool) {
-        let c = makeContext(size: size, stage: stage, style: style, isWilted: false,
+                     isWilted: Bool = false, elapsed: TimeInterval, sway: CGFloat, showsGround: Bool) {
+        let c = makeContext(size: size, stage: stage, style: style, isWilted: isWilted,
                             elapsed: elapsed, sway: sway, showsGround: showsGround)
         switch part {
         case .plant: drawPlant(&context, c)
@@ -88,14 +88,7 @@ enum GrovePlantRenderer {
         }
         drawSurroundings(&context, c, growingFrom: growth)
 
-        // A wilted plant leans over, drained of colour; flowers, fruit and the bird are gone.
         var g = context
-        if isWilted {
-            g.translateBy(x: c.cx, y: c.groundY)
-            g.rotate(by: .degrees(-6 * Double(c.flip)))
-            g.translateBy(x: -c.cx, y: -c.groundY)
-        }
-
         if let growth {
             drawGrowth(&g, from: makeContext(growth.from), to: c, growth)
         } else {
@@ -125,7 +118,14 @@ enum GrovePlantRenderer {
         }
     }
 
-    private static func drawPlant(_ g: inout GraphicsContext, _ c: Ctx) {
+    private static func drawPlant(_ context: inout GraphicsContext, _ c: Ctx) {
+        // A wilted plant leans over, drained of colour; flowers, fruit and the bird are gone.
+        var g = context
+        if c.wilted {
+            g.translateBy(x: c.cx, y: c.groundY)
+            g.rotate(by: .degrees(-6 * Double(c.flip)))
+            g.translateBy(x: -c.cx, y: -c.groundY)
+        }
         switch c.stage {
         case .seed: drawSeedStage(&g, c)
         case .sprout: drawSprout(&g, c)

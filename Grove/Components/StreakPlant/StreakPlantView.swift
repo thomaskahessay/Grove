@@ -23,7 +23,7 @@ struct StreakPlantView: View {
     @State private var appeared = Date.now
     @State private var growthStart: Date?
     @State private var hasGrown = false
-    @State private var growthImages: GrowthImages?
+    @State private var growthImages: PlantMorphView.Images?
     @Environment(\.displayScale) private var displayScale
     @State private var celebrationScale: CGFloat = 1.0
 
@@ -31,33 +31,13 @@ struct StreakPlantView: View {
         isWilted ? wiltedAtStage : PlantStage.from(streak: streak)
     }
 
-    /// Each part drawn once, before growing. iOS can move and fade finished images smoothly on
-    /// any phone, where redrawing two detailed plants every frame falls behind.
-    private struct GrowthImages {
-        let oldPlant, newPlant, oldSurroundings, newSurroundings: UIImage
-    }
-
     /// Long enough for the sheet to finish sliding up first.
     private static let growthDelay: TimeInterval = 0.6
     private var growthDuration: TimeInterval { reduceMotion ? 0.8 : 2.0 }
 
-    private func growing(from old: PlantStage, _ images: GrowthImages, at date: Date) -> some View {
+    private func growthProgress(at date: Date) -> CGFloat {
         let elapsed = growthStart.map { date.timeIntervalSince($0) } ?? 0
-        let progress = min(max(elapsed / growthDuration, 0), 1)
-        let pose = GrovePlantRenderer.pose(for: .init(from: old, progress: progress, moves: !reduceMotion),
-                                           to: stage, species: style.species)
-        return ZStack {
-            Image(uiImage: images.oldSurroundings)
-            if stage == .groveTree {
-                // The only stage with different surroundings: a wider bed and a glow.
-                Image(uiImage: images.newSurroundings).opacity(progress)
-            }
-            ForEach([(images.oldPlant, pose.old), (images.newPlant, pose.new)], id: \.0) { image, plant in
-                Image(uiImage: image)
-                    .scaleEffect(plant.scale, anchor: GrovePlantRenderer.GrowthPose.anchor)
-                    .opacity(plant.opacity)
-            }
-        }
+        return min(max(elapsed / growthDuration, 0), 1)
     }
 
     private func grow(from old: PlantStage) async {
@@ -69,8 +49,8 @@ struct StreakPlantView: View {
         if let oldPlant = image(of: .plant, old, at: appeared), let newPlant = image(of: .plant, stage, at: end),
            let oldSurroundings = image(of: .surroundings, old, at: appeared),
            let newSurroundings = image(of: .surroundings, stage, at: end) {
-            growthImages = GrowthImages(oldPlant: oldPlant, newPlant: newPlant,
-                                        oldSurroundings: oldSurroundings, newSurroundings: newSurroundings)
+            growthImages = .init(oldPlant: oldPlant, newPlant: newPlant,
+                                 oldSurroundings: oldSurroundings, newSurroundings: newSurroundings)
         }
         growthStart = .now
 
@@ -85,13 +65,8 @@ struct StreakPlantView: View {
 
     private func image(of part: GrovePlantRenderer.Part, _ stage: PlantStage, at date: Date) -> UIImage? {
         let time = date.timeIntervalSinceReferenceDate
-        let renderer = ImageRenderer(content: Canvas { context, canvasSize in
-            GrovePlantRenderer.draw(part, context: &context, size: canvasSize, stage: stage, style: style,
+        return PlantMorphView.image(of: part, stage, style: style, size: size, scale: displayScale,
                                     elapsed: time, sway: sway(at: time), showsGround: showsGround)
-        }.frame(width: size, height: size))
-        renderer.scale = displayScale
-        // Finishes the drawing now, rather than when it's first shown.
-        return renderer.uiImage?.preparingForDisplay()
     }
 
     private func plant(_ stage: PlantStage, elapsed: TimeInterval) -> some View {
@@ -124,7 +99,10 @@ struct StreakPlantView: View {
             Group {
                 if let growsFrom, !hasGrown {
                     if let growthImages {
-                        TimelineView(.animation) { growing(from: growsFrom, growthImages, at: $0.date) }
+                        TimelineView(.animation) {
+                            PlantMorphView(old: growsFrom, new: stage, species: style.species, images: growthImages,
+                                           progress: growthProgress(at: $0.date), moves: !reduceMotion)
+                        }
                     } else {
                         plant(growsFrom, elapsed: appeared.timeIntervalSinceReferenceDate)
                     }

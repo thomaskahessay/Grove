@@ -17,14 +17,6 @@ struct StreakMomentView: View {
     /// The new stage is named once the plant has grown into it.
     @State private var showsNewStage = false
 
-    private var motivationalMessage: String {
-        if data.isStageUp {
-            return MotivationalMessages.message(for: .stageUp(stageName: data.currentStage.displayName))
-        } else {
-            return MotivationalMessages.message(for: .continuing)
-        }
-    }
-
     var body: some View {
         VStack(spacing: 32) {
             Spacer()
@@ -67,14 +59,12 @@ struct StreakMomentView: View {
                 .opacity(showsNewStage ? 1 : 0)
             }
 
-            // Message
-            Text(motivationalMessage)
+            Text(PlantStage.whatsNext(currentStreak: data.streak))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .italic()
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
-                // It names the new stage too, so it waits for the plant.
+                // It would give the new stage away, so it waits for the plant.
                 .opacity(data.isStageUp && !showsNewStage ? 0 : 1)
 
             Spacer()

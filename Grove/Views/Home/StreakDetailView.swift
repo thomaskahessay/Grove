@@ -1,206 +1,96 @@
 import SwiftUI
 
+/// Your plant: swipe across it to see where it's been and what it grows into.
 struct StreakDetailView: View {
     let user: User
 
-    @State private var previewStage: PlantStage? = nil
-    @State private var previewTimer: Timer? = nil
+    @State private var selection: PlantStage
 
-    private var stage: PlantStage {
+    init(user: User) {
+        self.user = user
+        _selection = State(initialValue: Self.today(for: user))
+    }
+
+    /// Today's stage. A wilted plant stays at the stage it had reached.
+    private static func today(for user: User) -> PlantStage {
         user.isStreakWilted
             ? PlantStage(rawValue: user.wiltedAtStage) ?? .seed
             : PlantStage.from(streak: user.currentStreak)
     }
 
-    private var displayedStage: PlantStage {
-        previewStage ?? stage
-    }
-
-    private var isPreviewingFuture: Bool {
-        guard let preview = previewStage else { return false }
-        return preview > stage
-    }
-
-    private var progressToNext: Double {
-        stage.progressToNext(currentStreak: user.currentStreak)
-    }
-
-    private var daysUntilNext: Int? {
-        stage.daysUntilNext(currentStreak: user.currentStreak)
-    }
-
-    private var motivationalMessage: String {
-        if user.isStreakWilted {
-            return MotivationalMessages.message(for: .streakBroken)
-        } else {
-            return MotivationalMessages.message(for: .continuing)
-        }
-    }
+    private var today: PlantStage { Self.today(for: user) }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                // Large plant
-                ZStack {
-                    StreakPlantView(
-                        streak: previewStage != nil ? displayedStage.minStreak : user.currentStreak,
-                        isWilted: previewStage == nil && user.isStreakWilted,
-                        wiltedAtStage: PlantStage(rawValue: user.wiltedAtStage) ?? .seed,
-                        style: user.plantStyle,
-                        size: 300,
-                        showLabel: false
-                    )
-                    .saturation(isPreviewingFuture ? 0 : 1)
-                    .opacity(isPreviewingFuture ? 0.5 : 1)
-                }
-                .frame(maxWidth: .infinity)
-                .animation(.easeInOut(duration: 0.3), value: previewStage)
+            VStack(spacing: 20) {
+                heading
 
-                // Stage name + streak
-                VStack(spacing: 4) {
-                    Text(displayedStage.displayName)
-                        .font(.title2)
-                        .fontWeight(.bold)
-                        .foregroundStyle(isPreviewingFuture ? .secondary : Color.groveText)
+                PlantTimelineView(today: today, isWilted: user.isStreakWilted, style: user.plantStyle, selection: $selection)
 
-                    if previewStage != nil {
-                        if isPreviewingFuture {
-                            Text("Day \(displayedStage.minStreak)+ to unlock")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text("Reached!")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.groveSage)
-                        }
-                    } else if user.isStreakWilted {
-                        Text("Streak broken")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.groveMutedRust)
-                    } else {
-                        Text("\(user.currentStreak)-day streak")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.groveSage)
-                    }
-                }
-                .animation(.easeInOut(duration: 0.3), value: previewStage)
+                Button("Back to today") { selection = today }
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundStyle(Color.groveSage)
+                    .opacity(selection == today ? 0 : 1)
+                    .disabled(selection == today)
+                    .accessibilityHidden(selection == today)
+                    .animation(.easeInOut(duration: 0.2), value: selection)
 
-                // Progress bar
-                if !user.isStreakWilted, daysUntilNext != nil, let next = stage.nextStage {
-                    VStack(alignment: .leading, spacing: 8) {
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.groveWarmSand.opacity(0.4))
-                                    .frame(height: 8)
+                whatsNext
 
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.groveSage)
-                                    .frame(width: geo.size.width * progressToNext, height: 8)
-                            }
-                        }
-                        .frame(height: 8)
-
-                        Text("Day \(user.currentStreak) of \(next.minStreak) until \(next.displayName)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal)
-                }
-
-                // Stats row
-                HStack(spacing: 0) {
-                    StatItem(label: "Current", value: "\(user.currentStreak)")
-                    Divider().frame(height: 40)
-                    StatItem(label: "Longest", value: "\(user.longestStreak)")
-                    Divider().frame(height: 40)
-                    StatItem(label: "Previous", value: "\(user.previousStreak)")
-                }
-                .padding(16)
-                .background(Color.groveCardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .padding(.horizontal)
-
-                // Previous streak motivation
-                if user.previousStreak > 0 && user.currentStreak > 0 && user.currentStreak < user.previousStreak {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.up.heart.fill")
-                            .font(.caption)
-                            .foregroundStyle(Color.groveTerracotta)
-                        Text("Previous best: \(user.previousStreak) days — let's beat it!")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.groveText)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.groveTerracotta.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .padding(.horizontal)
-                }
-
-                // Evolution timeline
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Evolution")
-                        .font(.headline)
-                        .foregroundStyle(Color.groveText)
-                        .padding(.horizontal)
-
-                    EvolutionTimelineView(currentStage: stage) { tappedStage in
-                        previewTimer?.invalidate()
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            previewStage = tappedStage
-                        }
-                        previewTimer = Timer.scheduledTimer(withTimeInterval: 7.0, repeats: false) { _ in
-                            Task { @MainActor in
-                                withAnimation(.easeInOut(duration: 0.3)) {
-                                    previewStage = nil
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Motivational message
-                HStack(spacing: 12) {
-                    Image(systemName: "leaf.fill")
-                        .foregroundStyle(Color.groveSage)
-                    Text(motivationalMessage)
+                if user.longestStreak > 0 {
+                    Text(user.currentStreak == user.longestStreak ? "This is your longest streak" : "Longest streak: \(user.longestStreak) \(user.longestStreak == 1 ? "day" : "days")")
                         .font(.subheadline)
-                        .foregroundStyle(Color.groveText)
-                        .italic()
+                        .foregroundStyle(.secondary)
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.groveCardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .padding(.horizontal)
-
-                Spacer(minLength: 40)
             }
-            .padding(.top, 16)
+            .padding(.vertical, 16)
         }
         .background(Color.groveBackground)
-        .navigationTitle("Your Grove")
+        .navigationTitle("Your Plant")
         .navigationBarTitleDisplayMode(.inline)
     }
-}
 
-// MARK: - Stat Item
-
-private struct StatItem: View {
-    let label: String
-    let value: String
-
-    var body: some View {
+    private var heading: some View {
         VStack(spacing: 4) {
-            Text(value)
-                .font(.title2)
+            Text(selection.displayName)
+                .font(.title)
                 .fontWeight(.bold)
                 .foregroundStyle(Color.groveText)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+
+            Group {
+                if selection != today {
+                    Text("Day \(selection.minStreak)").foregroundStyle(.secondary)
+                } else if user.isStreakWilted {
+                    Text("Streak broken").foregroundStyle(Color.groveMutedRust)
+                } else {
+                    Text("\(user.currentStreak)-day streak").foregroundStyle(Color.groveSage)
+                }
+            }
+            .font(.headline)
         }
+        .contentTransition(.opacity)
+        .animation(.easeInOut(duration: 0.2), value: selection)
+    }
+
+    private var whatsNext: some View {
+        VStack(spacing: 12) {
+            Text(user.isStreakWilted ? "Your next workout starts a new sprout" : PlantStage.whatsNext(currentStreak: user.currentStreak))
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundStyle(Color.groveText)
+                .multilineTextAlignment(.center)
+
+            if !user.isStreakWilted, today.nextStage != nil {
+                SwiftUI.ProgressView(value: today.progressToNext(currentStreak: user.currentStreak))
+                    .tint(Color.groveSage)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(16)
         .frame(maxWidth: .infinity)
+        .background(Color.groveCardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
     }
 }

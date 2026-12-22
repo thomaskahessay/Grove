@@ -17,9 +17,21 @@ struct PlantGalleryView: View {
             growthFilmstrip(from: arguments.compactMap(Int.init).first ?? 0)
         } else if let index = arguments.firstIndex(of: "moment") {
             moment(stage: arguments.dropFirst(index + 1).first.flatMap(Int.init).flatMap(PlantStage.init(rawValue:)) ?? .sapling)
+        } else if let index = arguments.firstIndex(of: "page") {
+            NavigationStack { page(streak: arguments.dropFirst(index + 1).first.flatMap(Int.init) ?? 5) }
         } else {
             gallery
         }
+    }
+
+    /// `-GrovePlantGallery page 16 [wilted]`: the plant page at that streak.
+    private func page(streak: Int) -> some View {
+        let user = User(appleUserID: "gallery")
+        user.longestStreak = max(streak, 12)
+        user.currentStreak = wilted ? 0 : streak
+        user.isStreakWilted = wilted
+        user.wiltedAtStage = PlantStage.from(streak: streak).rawValue
+        return StreakDetailView(user: user)
     }
 
     /// `-GrovePlantGallery moment 6`: the finish screen growing into that stage, opened as a

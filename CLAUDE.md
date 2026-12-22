@@ -47,7 +47,7 @@ Grove/
 │   └── Library/                # ExerciseLibrary, AddExercise
 ├── Components/
 │   ├── GlassCard/GlassButton   # Liquid Glass components
-│   ├── StreakPlant/             # GrovePlantRenderer, StreakPlantView, EvolutionTimeline
+│   ├── StreakPlant/             # GrovePlantRenderer, StreakPlantView, PlantTimelineView (swipe through stages)
 │   └── FeedCard/               # CardSceneRenderer, tap animations (Water/Seed/Sunlight)
 ├── Data/                       # ExerciseSeeds (~100), PreviewSampleData, SocialPreviewData
 └── docs/PRODUCT_SPEC.md        # Full product specification

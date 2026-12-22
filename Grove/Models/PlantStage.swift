@@ -69,6 +69,14 @@ enum PlantStage: Int, Codable, CaseIterable, Comparable {
         return max(0, next.minStreak - currentStreak)
     }
 
+    /// What's next for a growing plant. The streak counts days with a workout, so rest days
+    /// neither help nor hurt.
+    static func whatsNext(currentStreak: Int) -> String {
+        let stage = from(streak: currentStreak)
+        guard let next = stage.nextStage, let days = stage.daysUntilNext(currentStreak: currentStreak) else { return "Fully grown" }
+        return "\(days) more workout \(days == 1 ? "day" : "days") until \(next.displayName)"
+    }
+
     func progressToNext(currentStreak: Int) -> Double {
         guard let next = nextStage else { return 1.0 }
         let range = next.minStreak - minStreak
