@@ -19,6 +19,8 @@ struct PlantTimelineView: View {
     /// In stages: 2.5 is halfway from Seedling to Young Plant.
     @State private var position: CGFloat
     @State private var isMoving = false
+    /// The last stage the scroll view reported, to tell swipes from taps.
+    @State private var swipedTo: PlantStage
     @State private var scroll = ScrollPosition(idType: PlantStage.self)
     @State private var plants: [PlantStage: UIImage] = [:]
     @State private var surroundings: [PlantStage: UIImage] = [:]
@@ -29,6 +31,7 @@ struct PlantTimelineView: View {
         self.style = style
         _selection = selection
         _position = State(initialValue: CGFloat(today.rawValue))
+        _swipedTo = State(initialValue: selection.wrappedValue)
     }
 
     var body: some View {
@@ -45,8 +48,9 @@ struct PlantTimelineView: View {
         .task { await drawImages() }
         .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: selection) { _, stage in
-            // Changed from outside: a dot, "Back to today" or VoiceOver.
-            guard !isMoving, stage != nearestStage else { return }
+            // Changed by a dot, "Back to today" or VoiceOver, even while a swipe is still settling.
+            guard stage != swipedTo else { return }
+            swipedTo = stage
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.6)) { scroll.scrollTo(id: stage) }
         }
         .accessibilityElement(children: .ignore)
@@ -126,6 +130,11 @@ struct PlantTimelineView: View {
 
     // MARK: - Swiping
 
+    private func follow() {
+        swipedTo = nearestStage
+        selection = nearestStage
+    }
+
     private var pages: some View {
         GeometryReader { geometry in
             // Two pages across, so one stage is a comfortable half-screen swipe.
@@ -145,11 +154,11 @@ struct PlantTimelineView: View {
                 ($0.contentOffset.x + $0.contentInsets.leading) / page
             } action: { _, offset in
                 position = min(max(offset, 0), Self.lastStage)
-                if isMoving { selection = nearestStage }
+                if isMoving { follow() }
             }
             .onScrollPhaseChange { _, phase in
                 isMoving = phase != .idle
-                if phase == .idle { selection = nearestStage }
+                if phase == .idle { follow() }
             }
             .onAppear { scroll.scrollTo(id: selection) }
         }
