@@ -224,6 +224,19 @@ class CloudKitSocialService {
     private var friendsListIsComplete = false
     private var subscriptionSyncTask: Task<Void, Never>?
 
+    /// True while Delete Account runs. Everything that saves to CloudKit checks it (see
+    /// `beginWrite`), so a sync or queued post can't recreate what's being deleted.
+    /// Stays true until this phone's data is erased too.
+    private(set) var isDeletingAccount = false
+    /// The account's iCloud records are gone and this phone's data is next. `ContentView`
+    /// swaps the whole app for `AccountErasureView`, because screens still showing a
+    /// deleted model crash. Saved, so a launch after being killed here finishes the job.
+    private(set) var needsLocalErasure = false {
+        didSet { UserDefaults.standard.set(needsLocalErasure, forKey: Self.needsLocalErasureKey) }
+    }
+    private static let needsLocalErasureKey = "grove_needsLocalErasure"
+    private var writesInProgress = 0
+
     init() {
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let offline = path.status != .satisfied
@@ -232,6 +245,10 @@ class CloudKitSocialService {
             }
         }
         pathMonitor.start(queue: DispatchQueue(label: "com.grove.networkMonitor"))
+        if UserDefaults.standard.bool(forKey: Self.needsLocalErasureKey) {
+            isDeletingAccount = true
+            needsLocalErasure = true
+        }
         postQueue.service = self
     }
 
@@ -265,6 +282,7 @@ class CloudKitSocialService {
     // MARK: - Bootstrap (for background tasks)
 
     func bootstrapIfNeeded(appleUserID: String) async {
+        if isDeletingAccount { return }
         if myAppleUserID == nil {
             myAppleUserID = appleUserID
             myUserRecordID = CKRecord.ID(recordName: appleUserID)
@@ -284,9 +302,131 @@ class CloudKitSocialService {
         await checkAvailableSunlight()
     }
 
+    // MARK: - Account Deletion
+
+    /// Marks a CloudKit save as running; false when the account is being deleted and
+    /// nothing new may be saved. Pair with `endWrite()`.
+    private func beginWrite() -> Bool {
+        guard !isDeletingAccount else { return false }
+        writesInProgress += 1
+        return true
+    }
+
+    private func endWrite() {
+        writesInProgress -= 1
+    }
+
+    /// Deletes everything of the user's in CloudKit, then hands over to `AccountErasureView`
+    /// (through `needsLocalErasure`) for the data on this phone. If CloudKit deletion fails,
+    /// throws `AccountCloudDeletion.Failure` and leaves the local account, queued posts and
+    /// caches alone.
+    func deleteAccount(
+        appleUserID: String,
+        sharedWorkoutIDs: [UUID],
+        onProgress: @MainActor (AccountCloudDeletion.Progress) -> Void
+    ) async throws {
+        guard !isDeletingAccount else { throw AccountCloudDeletion.Failure.busy }
+        isDeletingAccount = true
+
+        onProgress(.init(phase: .finding))
+        do {
+            try await waitForWrites()
+            try await deleteCloudRecords(
+                appleUserID: appleUserID,
+                postIDs: sharedWorkoutIDs.map(Self.postRecordName(for:)),
+                onProgress: onProgress
+            )
+        } catch {
+            isDeletingAccount = false
+            // Some posts or alert subscriptions may be gone: show what's left, and let
+            // the next sync put the subscriptions back while the account still exists.
+            CloudKitSubscriptionManager.forgetSyncState()
+            Task {
+                await fetchFriends()
+                await fetchFeed()
+            }
+            throw error
+        }
+
+        needsLocalErasure = true
+    }
+
+    /// Call once this phone's data is erased: clears what's cached about the user and lets
+    /// the app run again, back at onboarding.
+    func finishAccountDeletion() {
+        resetForDeletedAccount()
+        needsLocalErasure = false
+        isDeletingAccount = false
+    }
+
+    /// Lets saves that started before deletion finish, so none lands after it.
+    private func waitForWrites() async throws {
+        let deadline = Date().addingTimeInterval(15)
+        while writesInProgress > 0 {
+            guard Date() < deadline else {
+                throw isOffline ? AccountCloudDeletion.Failure.offline : .busy
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    private func deleteCloudRecords(
+        appleUserID: String,
+        postIDs: [String],
+        onProgress: @MainActor (AccountCloudDeletion.Progress) -> Void
+    ) async throws {
+        #if DEBUG
+        if let fake = FakeAccountStore.shared {
+            await fake.seed(appleUserID: appleUserID)
+            try await AccountCloudDeletion.run(store: fake, appleUserID: appleUserID, postIDs: postIDs, onProgress: onProgress)
+            return
+        }
+        #endif
+        // Preview data has no real account behind it.
+        if isPreviewMode { throw AccountCloudDeletion.Failure.accountUnavailable }
+        if isOffline { throw AccountCloudDeletion.Failure.offline }
+        try await AccountCloudDeletion.run(
+            store: CloudKitAccountStore(container: container),
+            appleUserID: appleUserID, postIDs: postIDs, onProgress: onProgress
+        )
+    }
+
+    /// Forgets everything about the deleted user, in memory and in UserDefaults, so a new
+    /// account on this phone starts clean.
+    private func resetForDeletedAccount() {
+        postQueue.clear()
+        myAppleUserID = nil
+        myUserRecordID = nil
+        myDisplayName = nil
+        myProfileImageData = nil
+        pushPreferences = nil
+        friendsListIsComplete = false
+        friends = []
+        friendsLoaded = false
+        groveIsEveryone = false
+        feedItems = []
+        feedLoadedSince = nil
+        feedHasOlderPosts = false
+        mySharedWorkouts = []
+        myInviteCode = nil
+        interactionsByWorkout = [:]
+        rootConnections = []
+        availableSunlightCount = 0
+        usedSunlightSources = []
+        hiddenUserIDs = []
+        hiddenUserNames = [:]
+        error = nil
+        UserDefaults.standard.removeObject(forKey: Self.profileImageUploadKey)
+        UserDefaults.standard.removeObject(forKey: AchievementService.hasPostedWorkoutKey)
+        CloudKitSubscriptionManager.forgetSyncState()
+        ProfileImageCache.removeAll()
+    }
+
     // MARK: - User Profile
 
     func ensureUserProfile(user: User) async {
+        guard beginWrite() else { return }
+        defer { endWrite() }
         let appleUserID = user.appleUserID
         // Photos saved by older builds were rendered at screen scale (up to 1536px).
         if let data = user.profileImageData, let smaller = ProfilePhoto.downscaledIfOversized(data) {
@@ -342,6 +482,8 @@ class CloudKitSocialService {
     // MARK: - Invite Code
 
     func generateInviteCode(user: User? = nil) async {
+        guard beginWrite() else { return }
+        defer { endWrite() }
         // Ensure profile exists first if not yet set up
         if myAppleUserID == nil || myUserRecordID == nil, let user {
             await ensureUserProfile(user: user)
@@ -421,6 +563,8 @@ class CloudKitSocialService {
     }
 
     func addFriend(theirUserID: String) async -> Bool {
+        guard beginWrite() else { return false }
+        defer { endWrite() }
         guard let myAppleUserID else { return false }
 
         // Canonical ordering to prevent duplicates
@@ -451,6 +595,8 @@ class CloudKitSocialService {
     }
 
     func removeFriend(theirUserID: String) async -> Bool {
+        guard beginWrite() else { return false }
+        defer { endWrite() }
         guard let myAppleUserID else { return false }
 
         let id1 = min(myAppleUserID, theirUserID)
@@ -556,6 +702,8 @@ class CloudKitSocialService {
         }
 
         let images = await profileImages(for: profileRecords)
+        // The account was deleted while this loaded: don't fill the cleared list again.
+        guard self.myAppleUserID == myAppleUserID else { return }
         let profiles = profileRecords.map { profileFromRecord($0, imageData: images[$0.recordID.recordName]) }
 
         // Keep previously loaded friends whose profile couldn't be fetched this time,
@@ -670,6 +818,8 @@ class CloudKitSocialService {
         let previous = subscriptionSyncTask
         let task = Task {
             await previous?.value
+            guard beginWrite() else { return }
+            defer { endWrite() }
             guard let configuration = subscriptionConfiguration() else { return }
             await CloudKitSubscriptionManager.sync(configuration, database: publicDB, force: force)
         }
@@ -777,6 +927,8 @@ class CloudKitSocialService {
     /// deleted a minute later (readers ignore its type meanwhile). Returns an error message,
     /// or nil once iCloud accepted the record.
     func sendTestPush(to recipientID: String) async -> String? {
+        guard beginWrite() else { return "Your account is being deleted" }
+        defer { endWrite() }
         guard let myAppleUserID else { return "Your Grove profile hasn't synced yet" }
 
         let record = CKRecord(recordType: RecordType.interaction)
@@ -835,6 +987,8 @@ class CloudKitSocialService {
             return
         }
 
+        // The account was deleted while this loaded.
+        guard myAppleUserID != nil else { return }
         self.feedItems = items
         self.feedLoadedSince = since
         self.error = nil
@@ -1051,6 +1205,10 @@ class CloudKitSocialService {
     /// Uploads the workout to the feed. Use `postQueue.post(...)`, which retries failures;
     /// this is its single attempt.
     func uploadPost(_ workout: Workout, prExerciseNames: Set<String>) async -> PostUploadResult {
+        guard beginWrite() else {
+            return .failed(PostUploadFailure(message: "Your account is being deleted.", isTransient: true, retryAfter: nil))
+        }
+        defer { endWrite() }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-GroveFakePostSuccess") {
             return .posted(recordName: Self.postRecordName(for: workout.id))
@@ -1169,6 +1327,8 @@ class CloudKitSocialService {
     // MARK: - Update Stats
 
     func updateMyStats(user: User) async {
+        guard beginWrite() else { return }
+        defer { endWrite() }
         guard let myUserRecordID else { return }
 
         // Keep cached profile data fresh
@@ -1512,6 +1672,8 @@ class CloudKitSocialService {
 
     /// Send a water interaction (one per sender per workout)
     func sendWater(to workoutRecordName: String, recipientID: String) async -> Bool {
+        guard beginWrite() else { return false }
+        defer { endWrite() }
         guard let myAppleUserID else { return false }
 
         // Check if already watered
@@ -1555,6 +1717,8 @@ class CloudKitSocialService {
 
     /// Send sunlight (requires an earned workout)
     func sendSunlight(to workoutRecordName: String, recipientID: String, fromWorkoutRecordName: String) async -> Bool {
+        guard beginWrite() else { return false }
+        defer { endWrite() }
         guard let myAppleUserID else { return false }
 
         // Check local set first (prevents rapid-tap duplicates)
@@ -1599,6 +1763,8 @@ class CloudKitSocialService {
 
     /// Send a seed message
     func sendSeed(to workoutRecordName: String, recipientID: String, message: String, isCustom: Bool) async -> Bool {
+        guard beginWrite() else { return false }
+        defer { endWrite() }
         guard let myAppleUserID else { return false }
 
         let trimmed = String(message.prefix(60))
@@ -1801,6 +1967,8 @@ class CloudKitSocialService {
     /// after scheduling, whichever caller runs first prevents the other from re-notifying.
     func checkAndNotifyMilestones(user: User, context: ModelContext) async {
         await fetchRootConnections()
+        // The account may have been deleted while that loaded.
+        guard user.modelContext != nil, !user.isDeleted else { return }
 
         var updatedLevels = user.lastNotifiedRootLevels
         var didChange = false

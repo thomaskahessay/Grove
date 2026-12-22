@@ -635,6 +635,24 @@ class WorkoutSessionManager {
         return (nil, nil)
     }
 
+    /// Lets go of every model object before the account and its workouts are deleted.
+    func resetForDeletedAccount() {
+        cancelRestTimer()
+        NotificationService.shared.cancelAbandonedWorkoutReminder()
+        activeWorkout = nil
+        isMinimized = false
+        isFullScreenPresented = false
+        completedWorkout = nil
+        showingSummary = false
+        newPRs = []
+        newAchievements = []
+        pendingHealthKitWorkout = nil
+        showingHealthKitConnect = false
+        streakMomentData = nil
+        showingStreakMoment = false
+        user = nil
+    }
+
     func discardWorkout(context: ModelContext) {
         guard let workout = activeWorkout else { return }
         cancelRestTimer()

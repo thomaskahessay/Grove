@@ -123,6 +123,26 @@ enum CloudKitSubscriptionManager {
         }
     }
 
+    /// Removes all of Grove's subscriptions for this iCloud account, so a deleted account
+    /// stops getting friends' alerts. Throws if any couldn't be removed.
+    static func deleteAll(database: CKDatabase) async throws {
+        let ids = try await database.allSubscriptions()
+            .map(\.subscriptionID)
+            .filter { $0.hasPrefix(ownedPrefix) }
+        guard !ids.isEmpty else { return }
+        let (_, results) = try await database.modifySubscriptions(saving: [], deleting: ids)
+        for case .failure(let error) in results.values where (error as? CKError)?.code != .unknownItem {
+            throw error
+        }
+    }
+
+    /// Forgets the last verified sync, so the next one checks the server again.
+    static func forgetSyncState() {
+        UserDefaults.standard.removeObject(forKey: verifiedSignatureKey)
+        UserDefaults.standard.removeObject(forKey: verifiedAtKey)
+        recordError(nil)
+    }
+
     // MARK: - Tap Routing
 
     /// Where a tapped push from one of Grove's subscriptions should go. Friend-workout and

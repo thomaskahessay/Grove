@@ -110,9 +110,18 @@ final class PostRetryQueue {
         persist()
     }
 
+    /// Drops every queued post: the account they belong to was deleted.
+    func clear() {
+        wakeTask?.cancel()
+        wakeTask = nil
+        pending = [:]
+        persist()
+    }
+
     @discardableResult
     private func attempt(_ workoutID: UUID) async -> String? {
-        guard !inFlight.contains(workoutID), let entry = pending[workoutID], let service else { return nil }
+        guard !inFlight.contains(workoutID), let entry = pending[workoutID],
+              let service, !service.isDeletingAccount else { return nil }
         guard let context = modelContainer?.mainContext else { return nil }
 
         let descriptor = FetchDescriptor<Workout>(predicate: #Predicate { $0.id == workoutID })

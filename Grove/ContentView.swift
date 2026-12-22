@@ -68,7 +68,9 @@ struct ContentView: View {
     }
 
     var body: some View {
-        if isOnboardingComplete {
+        if socialService.needsLocalErasure {
+            AccountErasureView()
+        } else if isOnboardingComplete {
             ZStack {
                 mainAppView
                     .preferredColorScheme(colorScheme)
@@ -116,6 +118,8 @@ struct ContentView: View {
                     // Before the profile sync, so friends get today's streak, not yesterday's.
                     refreshStreak(syncToFriends: false)
                     await socialService.refreshAll(user: user)
+                    // The account may have been deleted while that loaded.
+                    guard user.modelContext != nil, !user.isDeleted else { return }
 
                     // Schedule watering reminder if there are un-watered posts today
                     let hasUnwatered = socialService.feedItems.contains { item in
