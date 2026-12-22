@@ -4,17 +4,16 @@ import PhotosUI
 
 struct SettingsView: View {
     @Query private var users: [User]
-    @Environment(\.modelContext) private var modelContext
+    @Query private var templates: [WorkoutTemplate]
     @Environment(CloudKitSocialService.self) private var socialService
-    @Environment(CoachMarkManager.self) private var coachMarkManager
     @AppStorage("appearanceMode") private var appearanceMode: String = AppearanceMode.system.rawValue
 
     @State private var photoItem: PhotosPickerItem? = nil
     @State private var cameraImage: UIImage? = nil
     @State private var showingPhotoPicker = false
     @State private var showingCamera = false
-    @State private var showingDeleteConfirm = false
-    @State private var showingSignOutConfirm = false
+    @State private var showingNameEditor = false
+    @State private var editedName = ""
     @State private var isConnectingHealthKit = false
     @State private var showingPlanEditor = false
     @State private var showingTrainingDaysEditor = false
@@ -31,19 +30,15 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            profilePhotoSection
-            accountSection
-            preferencesSection
-            trainingPlanSection
-            sharingSection
-            if !socialService.hiddenUserNames.isEmpty {
-                hiddenPeopleSection
+            if let user {
+                profileSection(user)
+                trainingSection(user)
+                themeSection
+                groveSection(user)
+                versionFooter
             }
-            linksSection
-            appearanceSection
-            dataSection
-            appInfoSection
         }
+        .tint(Color.groveSage)
         .scrollContentBackground(.hidden)
         .background(Color.groveBackground)
         .navigationTitle("Settings")
@@ -75,26 +70,13 @@ struct SettingsView: View {
                 }
             }
         }
-        .alert("Sign Out?", isPresented: $showingSignOutConfirm) {
-            Button("Sign Out", role: .destructive) {
-                if let user = user {
-                    user.appleUserID = "signed-out-\(UUID().uuidString)"
-                    user.onboardingCompletedAt = nil
-                }
-            }
+        .alert("Your name", isPresented: $showingNameEditor) {
+            TextField("Name", text: $editedName)
+                .textInputAutocapitalization(.words)
+            Button("Save") { saveName() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You'll be signed out and returned to the sign-in screen. Your data will be kept and linked when you sign back in.")
-        }
-        .alert("Delete Account?", isPresented: $showingDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                if let user = user {
-                    modelContext.delete(user)
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This will permanently delete your account, workouts, and all data. This cannot be undone.")
+            Text("This is what friends see in the grove.")
         }
         .sheet(isPresented: $showingPlanEditor) {
             if let user = user {
@@ -121,362 +103,274 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Profile Photo
+    // MARK: - Profile
 
-    private var profilePhotoSection: some View {
+    private func profileSection(_ user: User) -> some View {
         Section {
-            if let user = user {
-                HStack(spacing: 16) {
-                    Menu {
-                        Button {
-                            showingPhotoPicker = true
-                        } label: {
-                            Label("Choose from Library", systemImage: "photo.on.rectangle")
-                        }
-                        Button {
-                            showingCamera = true
-                        } label: {
-                            Label("Take Photo", systemImage: "camera")
-                        }
-                    } label: {
-                        ZStack(alignment: .bottomTrailing) {
-                            Circle()
-                                .fill(Color.groveSage.opacity(0.15))
-                                .frame(width: 72, height: 72)
-                                .overlay {
-                                    if let data = user.profileImageData, let img = UIImage(data: data) {
-                                        Image(uiImage: img)
-                                            .resizable()
-                                            .scaledToFill()
-                                            .clipShape(Circle())
-                                    } else {
-                                        Text(initials(for: user))
-                                            .font(.title2)
-                                            .fontWeight(.semibold)
-                                            .foregroundStyle(Color.groveSage)
-                                    }
-                                }
+            HStack(spacing: 14) {
+                photoMenu(user)
 
-                            Circle()
-                                .fill(Color.groveSage)
-                                .frame(width: 22, height: 22)
-                                .overlay {
-                                    Image(systemName: "camera.fill")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.white)
-                                }
-                                .offset(x: 2, y: 2)
+                Button {
+                    editedName = user.displayName ?? ""
+                    showingNameEditor = true
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(user.displayName ?? "Add your name")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(Color.groveText)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.7)
+                        HStack(spacing: 4) {
+                            Image(systemName: "pencil")
+                                .accessibilityHidden(true)
+                            Text("Edit name")
                         }
+                        .font(.caption)
+                        .foregroundStyle(Color.groveAdaptive(light: "57504A", dark: "CFC8C0"))
                     }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Profile Photo")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                        Text("Tap to change")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 4)
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 0)
             }
+            .padding(.leading, 16)
+            .padding(.trailing, 112)
+            .padding(.top, 18)
+            .padding(.bottom, 40)
+            .frame(maxWidth: .infinity, minHeight: 148, alignment: .leading)
+            .background { SettingsGardenScene(user: user) }
+            .clipShape(RoundedRectangle(cornerRadius: 26))
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
     }
 
-    // MARK: - Account
+    private func photoMenu(_ user: User) -> some View {
+        Menu {
+            Button {
+                showingPhotoPicker = true
+            } label: {
+                Label("Choose from Library", systemImage: "photo.on.rectangle")
+            }
+            Button {
+                showingCamera = true
+            } label: {
+                Label("Take Photo", systemImage: "camera")
+            }
+        } label: {
+            Circle()
+                .fill(Color.groveCardBackground)
+                .frame(width: 68, height: 68)
+                .overlay {
+                    if let data = user.profileImageData, let img = UIImage(data: data) {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 62, height: 62)
+                            .clipShape(Circle())
+                    } else {
+                        Text(initials(for: user))
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(Color.groveAdaptive(light: "4A6B3D", dark: "B9D3AD"))
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Color(hex: "5F8550"), in: Circle())
+                        .offset(x: 2, y: 2)
+                }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Change profile photo")
+    }
 
-    private var accountSection: some View {
-        Section("Account") {
-            if let user = user {
+    private func saveName() {
+        guard let user else { return }
+        let name = editedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != user.displayName else { return }
+        user.displayName = name
+        Task { await socialService.ensureUserProfile(user: user) }
+    }
+
+    // MARK: - Training
+
+    private func trainingSection(_ user: User) -> some View {
+        Section("Training") {
+            Menu {
+                Button("Change training days", systemImage: "calendar") {
+                    showingTrainingDaysEditor = true
+                }
+                Button("Edit full plan", systemImage: "slider.horizontal.3") {
+                    showingPlanEditor = true
+                }
+            } label: {
                 HStack {
-                    Text("Name")
+                    SettingsLabel(title: "Plan", detail: planSummary(for: user), icon: "calendar", tint: .sage)
                     Spacer()
-                    TextField("Your name", text: Binding(
-                        get: { user.displayName ?? "" },
-                        set: { user.displayName = $0.isEmpty ? nil : $0 }
-                    ))
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption)
+                        .foregroundStyle(Color.groveTextSecondary)
                 }
+                .contentShape(Rectangle())
             }
-        }
-    }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
 
-    // MARK: - Preferences
-
-    private var preferencesSection: some View {
-        Section("Preferences") {
-            if let user = user {
-                Picker("Weight Units", selection: Binding(
+            HStack {
+                SettingsLabel(title: "Weights", icon: "dumbbell.fill", tint: .sand)
+                Spacer()
+                Picker("Weight units", selection: Binding(
                     get: { user.preferredUnits },
                     set: { user.preferredUnits = $0 }
                 )) {
-                    Text("lbs (Imperial)").tag(UnitSystem.imperial)
-                    Text("kg (Metric)").tag(UnitSystem.metric)
+                    Text("lbs").tag(UnitSystem.imperial)
+                    Text("kg").tag(UnitSystem.metric)
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 112)
+            }
 
-                Toggle("Track Creatine", isOn: Binding(
-                    get: { user.trackCreatine },
-                    set: { user.trackCreatine = $0 }
-                ))
+            Toggle(isOn: Binding(
+                get: { user.streakPaused },
+                set: { resting in withAnimation(.easeInOut(duration: 0.4)) { user.streakPaused = resting } }
+            )) {
+                SettingsLabel(
+                    title: "Rest my plant",
+                    detail: user.streakPaused ? "Your streak is paused" : "Pauses your streak",
+                    icon: "moon.zzz.fill",
+                    tint: .clay
+                )
+            }
 
-                Toggle("Pause Streak", isOn: Binding(
-                    get: { user.streakPaused },
-                    set: { user.streakPaused = $0 }
-                ))
+            Toggle(isOn: Binding(
+                get: { user.trackCreatine },
+                set: { user.trackCreatine = $0 }
+            )) {
+                SettingsLabel(title: "Track creatine", icon: "drop.fill", tint: .sand)
             }
         }
+        .listRowBackground(Color.groveCardBackground)
     }
 
-    // MARK: - Training Plan
-
-    private var trainingPlanSection: some View {
-        Section("Training Plan") {
-            Button {
-                showingPlanEditor = true
-            } label: {
-                HStack {
-                    Label("Edit Training Plan", systemImage: "calendar.badge.plus")
-                        .foregroundStyle(Color.groveText)
-                    Spacer()
-                    if let user = user {
-                        Text("\(user.preferredDaysPerWeek) days/week")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                }
-                .contentShape(Rectangle())
-            }
-
-            Button {
-                showingTrainingDaysEditor = true
-            } label: {
-                HStack {
-                    Label("Training Days", systemImage: "calendar")
-                        .foregroundStyle(Color.groveText)
-                    Spacer()
-                    if let user = user {
-                        Text(trainingDaysSummary(for: user))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                }
-                .contentShape(Rectangle())
-            }
-        }
-    }
-
-    private func trainingDaysSummary(for user: User) -> String {
-        let abbreviations = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-        return user.preferredTrainingSlots.sorted()
-            .filter { abbreviations.indices.contains($0) }
-            .map { abbreviations[$0] }
+    /// "Push / Pull / Legs, Mon, Wed, Fri" on two lines. Custom splits list their days.
+    private func planSummary(for user: User) -> String {
+        let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        let days = user.preferredTrainingSlots.sorted()
+            .filter { weekdays.indices.contains($0) }
+            .map { weekdays[$0] }
             .joined(separator: ", ")
+
+        var title = user.preferredSplit.rawValue
+        let ownRoutine = UserDefaults.standard.string(forKey: PlanSetupMode.defaultsKey) == PlanSetupMode.ownRoutine.rawValue
+        if ownRoutine || user.preferredSplit == .custom {
+            let names = Dictionary(templates.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            let dayNames = user.weeklyTemplateIDs.compactMap { names[$0] }
+            if !dayNames.isEmpty { title = dayNames.joined(separator: " \u{00B7} ") }
+        }
+        return days.isEmpty ? title : "\(title)\n\(days)"
     }
 
-    // MARK: - Sharing Defaults
+    // MARK: - Theme
 
-    private var sharingSection: some View {
-        Section {
-            if let user = user {
-                Toggle("Auto-Share Workouts", isOn: Binding(
-                    get: { user.autoShareWorkouts },
-                    set: { user.autoShareWorkouts = $0 }
-                ))
-                Toggle("Share Workout Name", isOn: Binding(
-                    get: { user.shareWorkoutName },
-                    set: { user.shareWorkoutName = $0 }
-                ))
-                Toggle("Share Duration", isOn: Binding(
-                    get: { user.shareDuration },
-                    set: { user.shareDuration = $0 }
-                ))
-                Toggle("Share Exercises", isOn: Binding(
-                    get: { user.shareExercises },
-                    set: { user.shareExercises = $0 }
-                ))
-                Toggle("Share Weights", isOn: Binding(
-                    get: { user.shareWeights },
-                    set: { user.shareWeights = $0 }
-                ))
-                Toggle("Share Personal Records", isOn: Binding(
-                    get: { user.sharePRs },
-                    set: { user.sharePRs = $0 }
-                ))
-                Toggle("Share Training Program", isOn: Binding(
-                    get: { user.shareProgram },
-                    set: { user.shareProgram = $0 }
-                ))
+    private var themeSection: some View {
+        Section("Look") {
+            HStack(spacing: 10) {
+                ForEach(AppearanceMode.allCases, id: \.self) { mode in
+                    Button {
+                        appearanceMode = mode.rawValue
+                    } label: {
+                        ThemeTile(mode: mode, isSelected: mode == selectedMode)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-        } header: {
-            Text("Sharing Defaults")
-        } footer: {
-            Text(user?.autoShareWorkouts == true
-                 ? "Workouts are automatically shared when completed using your defaults below. Training program visibility is controlled separately."
-                 : "These defaults apply when sharing workouts to the social feed. Training program visibility is controlled separately.")
+            .padding(.vertical, 4)
+            .listRowInsets(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
+            .listRowBackground(Color.groveCardBackground)
         }
     }
 
-    // MARK: - Hidden People
+    // MARK: - Grove
 
-    private var hiddenPeopleSection: some View {
-        Section {
-            ForEach(socialService.hiddenUserNames.sorted { $0.value < $1.value }, id: \.key) { id, name in
-                HStack {
-                    Text(name)
-                    Spacer()
-                    Button("Show") {
-                        Task { await socialService.unhideUser(id) }
-                    }
-                    .foregroundStyle(Color.groveSage)
-                }
-            }
-        } header: {
-            Text("Hidden from your grove")
-        } footer: {
-            Text("Hiding only affects this phone. They aren't told and can still see your posts.")
-        }
-    }
-
-    // MARK: - Links
-
-    private var linksSection: some View {
-        Section {
-            Button {
-                if HealthKitManager.shared.isAuthorized {
-                    if let url = URL(string: "x-apple-health://") {
-                        UIApplication.shared.open(url)
-                    }
-                } else {
-                    isConnectingHealthKit = true
-                    Task {
-                        _ = await HealthKitManager.shared.requestAuthorization()
-                        isConnectingHealthKit = false
-                    }
-                }
+    private func groveSection(_ user: User) -> some View {
+        Section("Grove") {
+            NavigationLink {
+                SharingSettingsView(user: user)
             } label: {
-                HStack {
-                    Label("Apple Health", systemImage: "heart.text.square.fill")
-                        .foregroundStyle(Color.groveText)
-                    Spacer()
-                    if isConnectingHealthKit {
-                        ProgressView()
-                    } else {
-                        Text(healthKitStatusLabel)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                SettingsLabel(
+                    title: "Sharing",
+                    detail: user.autoShareWorkouts ? "Posts workouts by default" : "Posts only when you choose",
+                    icon: "person.2.fill",
+                    tint: .sage
+                )
             }
 
             NavigationLink {
                 NotificationSettingsView()
             } label: {
-                Label("Notifications", systemImage: "bell.fill")
+                SettingsLabel(title: "Notifications", icon: "bell.fill", tint: .clay)
             }
+
+            healthRow
 
             NavigationLink {
-                AchievementsGalleryView()
+                AccountHelpView(user: user)
             } label: {
-                Label("Achievements", systemImage: "trophy.fill")
-            }
-
-            Button {
-                coachMarkManager.replay()
-            } label: {
-                Label {
-                    Text("Show App Tour")
-                        .foregroundStyle(Color.groveText)
-                } icon: {
-                    Image(systemName: "questionmark.circle.fill")
-                        .foregroundStyle(Color.groveSage)
-                }
+                SettingsLabel(title: "Account and help", icon: "person.fill", tint: .sand)
             }
         }
+        .listRowBackground(Color.groveCardBackground)
+    }
+
+    private var healthRow: some View {
+        Button {
+            if HealthKitManager.shared.isAuthorized {
+                if let url = URL(string: "x-apple-health://") {
+                    UIApplication.shared.open(url)
+                }
+            } else {
+                isConnectingHealthKit = true
+                Task {
+                    _ = await HealthKitManager.shared.requestAuthorization()
+                    isConnectingHealthKit = false
+                }
+            }
+        } label: {
+            HStack {
+                SettingsLabel(title: "Apple Health", detail: healthKitStatusLabel, icon: "heart.fill", tint: .clay)
+                Spacer()
+                if isConnectingHealthKit {
+                    ProgressView()
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var healthKitStatusLabel: String {
         if !HealthKitManager.shared.isAvailable {
-            return "Not Available"
+            return "Not available"
         } else if HealthKitManager.shared.isAuthorized {
             return "Connected"
         } else {
-            return "Not Connected"
+            return "Not connected"
         }
     }
 
-    // MARK: - Appearance
-
-    private var appearanceSection: some View {
-        Section("Appearance") {
-            ForEach(AppearanceMode.allCases, id: \.self) { mode in
-                Button {
-                    appearanceMode = mode.rawValue
-                } label: {
-                    HStack {
-                        Image(systemName: mode.icon)
-                            .foregroundStyle(mode == selectedMode ? Color.groveSage : .secondary)
-                            .frame(width: 24)
-
-                        Text(mode.rawValue)
-                            .foregroundStyle(Color.groveText)
-
-                        Spacer()
-
-                        if mode == selectedMode {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(Color.groveSage)
-                                .fontWeight(.semibold)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Data
-
-    private var dataSection: some View {
-        Section("Data") {
-            HStack {
-                Label("Export History", systemImage: "square.and.arrow.up")
-                Spacer()
-                Text("Coming soon")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .foregroundStyle(.secondary)
-
-            Button {
-                showingSignOutConfirm = true
-            } label: {
-                Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
-            }
-
-            Button(role: .destructive) {
-                showingDeleteConfirm = true
-            } label: {
-                Label("Delete Account", systemImage: "trash.fill")
-            }
-        }
-    }
-
-    // MARK: - App Info
-
-    private var appInfoSection: some View {
+    private var versionFooter: some View {
         Section {
-            Text("Grove v\(appVersion)")
+            Text("Grove \(appVersion)")
                 .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .foregroundStyle(Color.groveTextSecondary)
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
         }
     }
 

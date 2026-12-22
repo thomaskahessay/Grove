@@ -42,7 +42,7 @@ class CoachMarkManager {
         start()
     }
 
-    /// Runs the tour again from the start (Settings → Show App Tour).
+    /// Runs the tour again from the start (Settings → Account and help).
     func replay() {
         guard !isActive else { return }
         start()

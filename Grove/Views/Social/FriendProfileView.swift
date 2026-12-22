@@ -87,7 +87,7 @@ struct FriendProfileView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Their workouts and plant won't show in your grove on this phone. They aren't told, and they can still see your posts. You can undo this in Settings.")
+            Text("Their workouts and plant won't show in your grove on this phone. They aren't told, and they can still see your posts. You can undo this in Settings, under Account and help.")
         }
     }
 

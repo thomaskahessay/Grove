@@ -12,6 +12,9 @@ struct PlantGalleryView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if ProcessInfo.processInfo.arguments.contains("settings") {
+                    settingsHeaders
+                }
                 Picker("Species", selection: $species) {
                     ForEach(PlantSpecies.allCases) { Text($0.displayName).tag($0) }
                 }
@@ -45,6 +48,21 @@ struct PlantGalleryView: View {
             .padding(.top, 50)
         }
         .background(Color.groveBackground)
+    }
+
+    /// `-GrovePlantGallery settings`: every stage in the Settings header.
+    private var settingsHeaders: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            ForEach(PlantStage.allCases, id: \.self) { stage in
+                SettingsGardenScene(user: {
+                    let user = User(appleUserID: "gallery")
+                    user.currentStreak = stage.minStreak
+                    return user
+                }())
+                .frame(height: 148)
+                .clipShape(RoundedRectangle(cornerRadius: 26))
+            }
+        }
     }
 }
 #endif

@@ -43,7 +43,7 @@ Grove/
 │   ├── Workout/                # Creation, ActiveWorkout, Summary, Detail, Share, StreakMoment, HealthKitConnect
 │   ├── Progress/               # Dashboard (This Week, Muscle Growth, Your Lifts, Your Rhythm) + ExerciseProgressDetailView
 │   ├── Social/                 # Feed, FeedItemCard, Interactions, Friends, GroveNetwork, InviteCode
-│   ├── Profile/                # Profile, Settings, Achievements, PersonalRecords, NotificationSettings
+│   ├── Profile/                # Profile, Settings, SharingSettings, AccountHelp, Achievements, PersonalRecords, NotificationSettings
 │   └── Library/                # ExerciseLibrary, AddExercise
 ├── Components/
 │   ├── GlassCard/GlassButton   # Liquid Glass components

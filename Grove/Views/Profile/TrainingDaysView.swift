@@ -72,7 +72,7 @@ struct TrainingDaysView: View {
                             .offset(y: appeared ? 0 : 12)
                             .animation(.easeOut(duration: 0.4).delay(0.2), value: appeared)
 
-                        Text("Completed workouts aren't affected. To change how many days you train, use Edit Training Plan.")
+                        Text("Completed workouts aren't affected. To change how many days you train, use Edit full plan.")
                             .font(.caption)
                             .foregroundStyle(Color.groveTextSecondary)
                             .multilineTextAlignment(.center)
