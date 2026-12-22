@@ -133,8 +133,11 @@ struct GroveApp: App {
     private var rootView: some View {
         #if DEBUG
         // `-GrovePlantGallery`: review every plant stage and species.
+        // `-GroveBodyMapGallery`: review the muscle card with sample weeks.
         if ProcessInfo.processInfo.arguments.contains("-GrovePlantGallery") {
             PlantGalleryView()
+        } else if ProcessInfo.processInfo.arguments.contains("-GroveBodyMapGallery") {
+            BodyMapGalleryView()
         } else {
             mainContent
         }

@@ -202,6 +202,80 @@ struct ExerciseSeeds {
         SeedExercise(name: "Sled Pull", group: .fullBody, subgroup: nil, isCompound: true, sortPriority: 24),
     ]
 
+    /// Supporting muscles for built-in exercises, credited at half a set on the body map.
+    /// Full Body entries list every region worked; the first one counts as the primary.
+    static let supportingMuscles: [String: [BodyRegion]] = {
+        let press: [BodyRegion] = [.triceps, .shoulders]
+        let row: [BodyRegion] = [.biceps, .shoulders]
+        let pullUp: [BodyRegion] = [.biceps, .forearms]
+        let squat: [BodyRegion] = [.glutes]
+        let lunge: [BodyRegion] = [.glutes, .hamstrings]
+        let hinge: [BodyRegion] = [.glutes, .back]
+        let overhead: [BodyRegion] = [.triceps]
+        let tricepPress: [BodyRegion] = [.chest, .shoulders]
+        let clean: [BodyRegion] = [.back, .glutes, .hamstrings, .quads]
+
+        var map: [String: [BodyRegion]] = [:]
+        func tag(_ names: [String], _ regions: [BodyRegion]) {
+            for name in names { map[name] = regions }
+        }
+
+        // Chest
+        tag(["Barbell Bench Press", "Incline Barbell Press", "Decline Barbell Press",
+             "Dumbbell Bench Press", "Incline Dumbbell Press", "Decline Dumbbell Press",
+             "Push-Ups", "Wide Grip Push-Ups", "Chest Dips", "Machine Chest Press", "Floor Press"], press)
+        tag(["Landmine Press"], [.shoulders, .triceps])
+
+        // Back
+        tag(["Deadlift"], [.hamstrings, .glutes, .forearms])
+        tag(["Snatch Grip Deadlift"], [.hamstrings, .glutes, .forearms])
+        tag(["Rack Pulls"], [.glutes, .forearms])
+        tag(["Good Mornings"], [.hamstrings, .glutes])
+        tag(["Barbell Row", "Pendlay Row", "Dumbbell Row", "Seated Cable Row", "T-Bar Row",
+             "Meadows Row", "Chest Supported Row", "Inverted Row", "Seal Row"], row)
+        tag(["Kroc Row"], [.biceps, .shoulders, .forearms])
+        tag(["Pull-Ups", "Chin-Ups", "Wide Grip Pull-Ups", "Neutral Grip Pull-Ups"], pullUp)
+        tag(["Lat Pulldown", "Close Grip Lat Pulldown"], [.biceps])
+
+        // Shoulders
+        tag(["Overhead Press", "Dumbbell Shoulder Press", "Arnold Press",
+             "Seated Dumbbell Press", "Machine Shoulder Press"], overhead)
+        tag(["Push Press"], [.triceps, .quads])
+        tag(["Upright Row"], [.back, .biceps])
+
+        // Triceps
+        tag(["Close Grip Bench Press", "Tricep Dips", "Diamond Push-Ups"], tricepPress)
+        tag(["JM Press"], [.chest])
+        tag(["Bench Dips"], [.shoulders])
+
+        // Legs
+        tag(["Barbell Squat", "Box Squat", "Smith Machine Squat", "Belt Squat", "Hack Squat",
+             "Leg Press", "Goblet Squat", "Pistol Squat"], squat)
+        tag(["Front Squat"], [.glutes, .core])
+        tag(["Bulgarian Split Squat", "Lunges", "Walking Lunges", "Reverse Lunges"], lunge)
+        tag(["Romanian Deadlift", "Stiff Leg Deadlift", "Single Leg Romanian Deadlift"], hinge)
+        tag(["Glute Ham Raise"], [.glutes])
+        tag(["Hip Thrust", "Barbell Hip Thrust"], [.hamstrings])
+        tag(["Step Ups"], [.quads])
+        tag(["Sumo Deadlift"], [.quads, .hamstrings, .back])
+
+        // Full Body (first region is the primary)
+        tag(["Clean and Press"], [.shoulders, .quads, .glutes, .back, .triceps])
+        tag(["Thrusters"], [.quads, .shoulders, .glutes, .triceps])
+        tag(["Burpees"], [.chest, .quads, .core, .shoulders])
+        tag(["Kettlebell Swing"], [.glutes, .hamstrings, .back, .core])
+        tag(["Turkish Get Up"], [.shoulders, .core, .glutes])
+        tag(["Man Makers"], [.shoulders, .chest, .back, .quads, .core])
+        tag(["Battle Ropes"], [.shoulders, .core, .forearms])
+        tag(["Farmer's Walk"], [.forearms, .back, .core])
+        tag(["Power Clean", "Hang Clean"], clean)
+        tag(["Snatch"], [.back, .glutes, .shoulders, .hamstrings, .quads])
+        tag(["Devil Press"], [.shoulders, .chest, .glutes, .hamstrings])
+        tag(["Sled Push"], [.quads, .glutes, .calves])
+        tag(["Sled Pull"], [.hamstrings, .back, .glutes])
+        return map
+    }()
+
     /// Seeds the database with built-in exercises, adding any new ones that don't already exist
     static func seedExercises(context: ModelContext) {
         let descriptor = FetchDescriptor<Exercise>(
