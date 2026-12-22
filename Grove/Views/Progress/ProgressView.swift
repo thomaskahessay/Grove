@@ -29,26 +29,6 @@ struct ProgressView: View {
 
     // MARK: - Computed Data
 
-    /// Current max-weight PR per exercise, sorted by most recently achieved
-    private var currentPRs: [PersonalRecord] {
-        let maxWeightRecords = allRecords.filter { $0.type == .maxWeight }
-        var bestByExercise: [UUID: PersonalRecord] = [:]
-        for record in maxWeightRecords {
-            guard let exerciseID = record.exercise?.id else { continue }
-            if let existing = bestByExercise[exerciseID] {
-                if record.value > existing.value || (record.value == existing.value && record.reps > existing.reps) {
-                    bestByExercise[exerciseID] = record
-                }
-            } else {
-                bestByExercise[exerciseID] = record
-            }
-        }
-        return bestByExercise.values.sorted {
-            if $0.achievedAt != $1.achievedAt { return $0.achievedAt > $1.achievedAt }
-            return ($0.exercise?.name ?? "") < ($1.exercise?.name ?? "")
-        }
-    }
-
     private var exercisesWithHistory: [(exercise: Exercise, count: Int)] {
         var exerciseUsage: [UUID: (exercise: Exercise, count: Int)] = [:]
         for workout in completedWorkouts {
@@ -83,9 +63,13 @@ struct ProgressView: View {
                         emptyStateView
                     } else {
                         weeklySummaryCard
-                        MuscleGrowthCard(coverage: MuscleCoverage(workouts: completedWorkouts))
-                        prShowcase
-                        exerciseProgressSection
+                        GrowthSection(
+                            coverage: MuscleCoverage(workouts: completedWorkouts),
+                            lifts: LiftProgress.all(workouts: completedWorkouts, records: allRecords),
+                            unit: unitLabel,
+                            openLift: { selectedExerciseForDetail = $0 },
+                            showAllLifts: { showingExercisePicker = true }
+                        )
                         consistencySection
                         let feelStats = FeelStats(workouts: completedWorkouts)
                         if feelStats.hasEnoughData {
@@ -320,132 +304,6 @@ struct ProgressView: View {
         .padding(16)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-    }
-
-    // MARK: - Section 2: Personal Records
-
-    private var prShowcase: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            NavigationLink {
-                PersonalRecordsView()
-            } label: {
-                HStack {
-                    Text("Personal Records")
-                        .font(.headline)
-                        .foregroundStyle(Color.groveText)
-                    Spacer()
-                    Text("See All")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.groveSage)
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(Color.groveSage)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if currentPRs.isEmpty {
-                HStack(spacing: 12) {
-                    Image(systemName: "trophy")
-                        .font(.title3)
-                        .foregroundStyle(Color.groveWarmSand)
-                    Text("Complete workouts to start tracking PRs")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(Array(currentPRs.prefix(8)), id: \.id) { record in
-                            Button {
-                                if let exercise = record.exercise {
-                                    selectedExerciseForDetail = exercise
-                                }
-                            } label: {
-                                PRCard(record: record, unitLabel: unitLabel, isNew: isRecentPR(record))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Section 3: Exercise Progress
-
-    private var exerciseProgressSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Exercise Progress")
-                .font(.headline)
-                .foregroundStyle(Color.groveText)
-
-            VStack(spacing: 0) {
-                let topExercises = Array(exercisesWithHistory.prefix(5))
-                ForEach(Array(topExercises.enumerated()), id: \.element.exercise.id) { index, item in
-                    Button {
-                        selectedExerciseForDetail = item.exercise
-                    } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(item.exercise.name)
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
-                                    .foregroundStyle(Color.groveText)
-
-                                Text("\(item.count) workouts")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Spacer()
-
-                            // Mini sparkline
-                            MiniSparkline(dataPoints: sparklineData(for: item.exercise))
-                                .frame(width: 60, height: 24)
-
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if index < topExercises.count - 1 {
-                        Divider().padding(.leading, 14)
-                    }
-                }
-            }
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-
-            if exercisesWithHistory.count > 5 {
-                Button {
-                    showingExercisePicker = true
-                } label: {
-                    HStack {
-                        Image(systemName: "list.bullet")
-                            .font(.subheadline)
-                        Text("View All Exercises")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                    }
-                    .foregroundStyle(Color.groveSage)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-            }
-        }
     }
 
     // MARK: - Section 4: Consistency
@@ -902,11 +760,6 @@ struct ProgressView: View {
         }
     }
 
-    private func isRecentPR(_ record: PersonalRecord) -> Bool {
-        let oneWeekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
-        return record.achievedAt >= oneWeekAgo
-    }
-
     private func dayAbbreviation(for index: Int) -> String {
         ["M", "T", "W", "T", "F", "S", "S"][index]
     }
@@ -923,21 +776,6 @@ struct ProgressView: View {
         } else {
             return String(format: "%.0f", volume)
         }
-    }
-
-    private func sparklineData(for exercise: Exercise) -> [Double] {
-        var points: [Double] = []
-        for workout in completedWorkouts.reversed() {
-            guard let log = workout.exercises.first(where: {
-                $0.exercise?.id == exercise.id && $0.status == .completed
-            }) else { continue }
-
-            let maxWeight = log.sets.filter { $0.isCompleted }
-                .compactMap { $0.weight }.max() ?? 0
-            if maxWeight > 0 { points.append(maxWeight) }
-            if points.count >= 6 { break }
-        }
-        return points
     }
 
     private func insightColor(_ name: String) -> Color {
@@ -1010,80 +848,6 @@ struct ProgressView: View {
             }
         }
         return result
-    }
-}
-
-// MARK: - PR Card
-
-private struct PRCard: View {
-    let record: PersonalRecord
-    let unitLabel: String
-    let isNew: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(record.exercise?.name ?? "Unknown")
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(Color.groveText)
-                    .lineLimit(1)
-
-                Spacer()
-
-                if isNew {
-                    Text("NEW")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.groveTerracotta, in: Capsule())
-                }
-            }
-
-            Text("\(record.weight.formatted()) \(unitLabel)")
-                .font(.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(Color.groveTerracotta)
-
-            Text("\(record.reps) reps")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-
-            Text(record.achievedAt.formatted(.dateTime.month(.abbreviated).day()))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .padding(12)
-        .frame(width: 140)
-        .background(Color.groveCardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-    }
-}
-
-// MARK: - Mini Sparkline
-
-private struct MiniSparkline: View {
-    let dataPoints: [Double]
-
-    var body: some View {
-        if dataPoints.count >= 2 {
-            Chart(Array(dataPoints.enumerated()), id: \.offset) { index, value in
-                LineMark(
-                    x: .value("Index", index),
-                    y: .value("Value", value)
-                )
-                .foregroundStyle(Color.groveSage)
-                .interpolationMethod(.catmullRom)
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .chartLegend(.hidden)
-        } else {
-            Rectangle()
-                .fill(Color.clear)
-        }
     }
 }
 

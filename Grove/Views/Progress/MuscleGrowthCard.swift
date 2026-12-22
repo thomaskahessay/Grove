@@ -3,12 +3,7 @@ import SwiftUI
 /// Sets per muscle, shown as growth on Grove's body map. Tap a muscle for what worked it.
 struct MuscleGrowthCard: View {
     let coverage: MuscleCoverage
-    @State private var selection: BodyRegion?
-
-    init(coverage: MuscleCoverage, selection: BodyRegion? = nil) {
-        self.coverage = coverage
-        _selection = State(initialValue: selection)
-    }
+    @Binding var selection: BodyRegion?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -80,7 +75,7 @@ struct MuscleGrowthCard: View {
             .foregroundStyle(Color.groveTextSecondary)
             .accessibilityElement(children: .combine)
         } else {
-            Label("Tap a muscle to see what worked it", systemImage: "hand.tap")
+            Label("Tap a muscle to see its sets and lifts", systemImage: "hand.tap")
                 .font(.caption)
                 .foregroundStyle(Color.groveTextSecondary)
         }
