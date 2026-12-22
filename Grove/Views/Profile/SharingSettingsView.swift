@@ -96,6 +96,7 @@ extension SharedWorkoutItem {
                 var entry: [String: Any] = ["name": lift.name]
                 if user.shareWeights {
                     entry["sets"] = Array(repeating: ["weight": lift.weight, "reps": 8] as [String: Any], count: 3)
+                    entry[SharedExercise.unitKey] = SharedExercise.unitLabel(for: user.preferredUnits)
                 } else {
                     entry["setCount"] = 3
                 }

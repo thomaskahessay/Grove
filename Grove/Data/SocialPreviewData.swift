@@ -52,7 +52,7 @@ enum SocialPreviewData {
             ]),
             prCount: 0, prExerciseNames: []
         ),
-        // Alex - Leg Day with 2 PRs (6h ago)
+        // Alex - Leg Day with 2 PRs, lifts in kg (6h ago)
         SharedWorkoutItem(
             id: "workout_3", userID: "user_alex",
             friendName: "Alex", friendProfileImageData: nil,
@@ -60,12 +60,12 @@ enum SocialPreviewData {
             exerciseCount: 5, totalSets: 15,
             completedAt: date(hoursAgo: 6),
             exercisesJSON: exercisesJSON([
-                ("Barbell Squat", 275, 5, 4, true),
-                ("Romanian Deadlift", 225, 8, 3, true),
-                ("Leg Press", 400, 10, 3, false),
-                ("Leg Curl", 90, 12, 3, false),
-                ("Calf Raises", 135, 15, 3, false),
-            ]),
+                ("Barbell Squat", 125, 5, 4, true),
+                ("Romanian Deadlift", 102.5, 8, 3, true),
+                ("Leg Press", 180, 10, 3, false),
+                ("Leg Curl", 40, 12, 3, false),
+                ("Calf Raises", 60, 15, 3, false),
+            ], units: .metric),
             prCount: 2, prExerciseNames: ["Barbell Squat", "Romanian Deadlift"]
         ),
         // Jordan - Upper Body (yesterday)
@@ -186,7 +186,7 @@ enum SocialPreviewData {
             sunlightCount: 2,
             seeds: [
                 SeedMessage(id: "seed_5", senderID: "user_sarah", senderName: "Sarah", senderProfileImageData: nil, message: "New heights!", isCustom: false, createdAt: date(hoursAgo: 5)),
-                SeedMessage(id: "seed_6", senderID: "user_mike", senderName: "Mike", senderProfileImageData: nil, message: "275 squat is insane", isCustom: true, createdAt: date(hoursAgo: 5)),
+                SeedMessage(id: "seed_6", senderID: "user_mike", senderName: "Mike", senderProfileImageData: nil, message: "125 squat is insane", isCustom: true, createdAt: date(hoursAgo: 5)),
                 SeedMessage(id: "seed_7", senderID: "user_jordan", senderName: "Jordan", senderProfileImageData: nil, message: "PR machine", isCustom: false, createdAt: date(hoursAgo: 4)),
                 SeedMessage(id: "seed_8", senderID: "user_riley", senderName: "Riley", senderProfileImageData: nil, message: "The work is paying off", isCustom: false, createdAt: date(hoursAgo: 3)),
             ],
@@ -327,11 +327,12 @@ enum SocialPreviewData {
         Calendar.current.date(byAdding: .minute, value: -minutesAgo, to: Date())!
     }
 
-    private static func exercisesJSON(_ exercises: [(String, Double, Int, Int, Bool)]) -> String {
+    private static func exercisesJSON(_ exercises: [(String, Double, Int, Int, Bool)], units: UnitSystem = .imperial) -> String {
         let array: [[String: Any]] = exercises.map { (name, weight, reps, sets, isPR) in
             var entry: [String: Any] = [
                 "name": name,
-                "sets": (0..<sets).map { _ in ["weight": weight, "reps": reps] as [String: Any] }
+                "sets": (0..<sets).map { _ in ["weight": weight, "reps": reps] as [String: Any] },
+                SharedExercise.unitKey: SharedExercise.unitLabel(for: units)
             ]
             if isPR { entry["isPR"] = true }
             return entry

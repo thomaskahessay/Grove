@@ -41,6 +41,16 @@ struct SharedExercise: Sendable {
     var info: SharedExerciseInfo? = nil
 }
 
+extension SharedExercise {
+    /// Key for the poster's unit in an `exercisesJSON` entry. Posts from before build 16
+    /// don't have it, and those builds ignore it.
+    static let unitKey = "unit"
+
+    static func unitLabel(for units: UnitSystem?) -> String {
+        units == .metric ? "kg" : "lbs"
+    }
+}
+
 struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
     static func == (lhs: SharedWorkoutItem, rhs: SharedWorkoutItem) -> Bool {
         lhs.id == rhs.id
@@ -102,7 +112,9 @@ struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
 
             if let sets = entry["sets"] as? [[String: Any]] {
                 setCount = sets.count
-                summary = buildSetSummary(sets)
+                // The poster's unit, not the viewer's: weights are never converted.
+                let unit = entry[SharedExercise.unitKey] as? String ?? SharedExercise.unitLabel(for: nil)
+                summary = buildSetSummary(sets, unit: unit)
             }
 
             let isPR = entry["isPR"] as? Bool ?? false
@@ -111,7 +123,7 @@ struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
         }
     }
 
-    private func buildSetSummary(_ sets: [[String: Any]]) -> String? {
+    private func buildSetSummary(_ sets: [[String: Any]], unit: String) -> String? {
         guard !sets.isEmpty else { return nil }
 
         let weights = sets.compactMap { $0["weight"] as? Double }
@@ -124,13 +136,13 @@ struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
 
         if allSameWeight && allSameReps {
             let w = weights[0] == floor(weights[0]) ? "\(Int(weights[0]))" : String(format: "%.1f", weights[0])
-            return "\(sets.count)×\(reps[0]) @ \(w) lbs"
+            return "\(sets.count)×\(reps[0]) @ \(w) \(unit)"
         } else if allSameWeight {
             let w = weights[0] == floor(weights[0]) ? "\(Int(weights[0]))" : String(format: "%.1f", weights[0])
-            return "\(w) lbs · \(reps.map(String.init).joined(separator: ","))"
+            return "\(w) \(unit) · \(reps.map(String.init).joined(separator: ","))"
         } else {
             guard let minW = weights.min(), let maxW = weights.max() else { return nil }
-            return "\(sets.count) sets · \(Int(minW))-\(Int(maxW)) lbs"
+            return "\(sets.count) sets · \(Int(minW))-\(Int(maxW)) \(unit)"
         }
     }
 }
@@ -1087,6 +1099,7 @@ class CloudKitSocialService {
                         }
                         if workout.shareWeights {
                             entry["sets"] = log.sets.map { ["weight": $0.weight as Any, "reps": $0.reps as Any] }
+                            entry[SharedExercise.unitKey] = SharedExercise.unitLabel(for: workout.user?.preferredUnits)
                         } else {
                             entry["setCount"] = log.sets.count
                         }
