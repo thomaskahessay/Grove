@@ -668,20 +668,18 @@ struct ExerciseSummaryRow: View {
 
     private var isPR: Bool { prSetID != nil }
 
-    private var isBodyweightExercise: Bool {
-        exerciseLog.exercise?.isBodyweight ?? false
+    @State private var showsSets = false
+
+    private var sets: [SetEntry] {
+        SetEntry.finished(in: exerciseLog, prSetIDs: prSetID.map { [$0] } ?? [])
     }
 
     private var completedSets: [SetLog] {
-        exerciseLog.sets.filter { $0.isCompleted && !$0.isWarmup }.sorted { $0.setNumber < $1.setNumber }
+        exerciseLog.sets.filter { $0.isCompleted && !$0.isWarmup }
     }
 
-    private var warmupSets: [SetLog] {
-        exerciseLog.sets.filter { $0.isCompleted && $0.isWarmup }.sorted { $0.setNumber < $1.setNumber }
-    }
-
-    private var totalReps: Int {
-        completedSets.compactMap(\.reps).reduce(0, +)
+    private var warmupCount: Int {
+        exerciseLog.sets.filter { $0.isCompleted && $0.isWarmup }.count
     }
 
     private var exerciseVolume: Double {
@@ -690,27 +688,6 @@ struct ExerciseSummaryRow: View {
                   let weight = set.weight, let reps = set.reps else { return total }
             return total + (weight * Double(reps))
         }
-    }
-
-    private var bestSet: SetLog? {
-        completedSets.max { a, b in
-            let aVolume = (a.weight ?? 0) * Double(a.reps ?? 0)
-            let bVolume = (b.weight ?? 0) * Double(b.reps ?? 0)
-            return aVolume < bVolume
-        }
-    }
-
-    private var setsVary: Bool {
-        guard completedSets.count > 1 else { return false }
-        let volumes = completedSets.map { ($0.weight ?? 0) * Double($0.reps ?? 0) }
-        return Set(volumes).count > 1
-    }
-
-    /// The starred set: the PR set when there's a new PR, otherwise the highest-volume set.
-    private func isBestSet(_ set: SetLog) -> Bool {
-        if let prSetID { return set.id == prSetID }
-        guard setsVary, let best = bestSet else { return false }
-        return set.setNumber == best.setNumber
     }
 
     private var targetComparison: String? {
@@ -723,8 +700,8 @@ struct ExerciseSummaryRow: View {
         var parts: [String] = []
         if let target = targetSetCount, target > 0 {
             var label = "\(completedSetCount)/\(target) target sets"
-            if !warmupSets.isEmpty {
-                label += " (+\(warmupSets.count)W)"
+            if warmupCount > 0 {
+                label += " + \(warmupCount) \(warmupCount == 1 ? "warmup" : "warmups")"
             }
             parts.append(label)
         }
@@ -748,11 +725,53 @@ struct ExerciseSummaryRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            // Status icon
-            statusIcon
+        let sets = sets
+        VStack(alignment: .leading, spacing: 10) {
+            if exerciseLog.status == .skipped || sets.isEmpty {
+                header(isExpandable: false)
+            } else {
+                Button {
+                    withAnimation(.snappy) { showsSets.toggle() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        header(isExpandable: true)
+                        HStack(alignment: .top, spacing: 24) {
+                            stat("Sets", "\(SetEntry.workingCount(sets))")
+                            stat("Best set", SetEntry.best(of: sets)?.label(unit: unitLabel) ?? "–")
+                        }
+                        .padding(.leading, 32)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(showsSets ? "Hides each set" : "Shows each set")
 
-            // Exercise info
+                if showsSets {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Divider()
+                        SetDetailTable(sets: sets, unit: unitLabel)
+                        if exerciseVolume > 0 {
+                            Text("Total lifted: \(formatVolume(exerciseVolume))")
+                                .font(.caption)
+                                .foregroundStyle(Color.groveTextSecondary)
+                        }
+                    }
+                    .padding(.leading, 32)
+                    .transition(.opacity)
+                }
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.groveCardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func header(isExpandable: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            statusIcon
+                .frame(minWidth: 20)
+
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(exerciseLog.exercise?.name ?? "Exercise")
@@ -774,9 +793,12 @@ struct ExerciseSummaryRow: View {
                 }
 
                 if exerciseLog.status != .skipped {
-                    setsSummaryLine
-
-                    if let targetComparison = targetComparison {
+                    if !isExpandable {
+                        Text("No sets completed")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let targetComparison {
                         Text(targetComparison)
                             .font(.caption2)
                             .foregroundStyle(targetMet ? Color.groveSage : .secondary)
@@ -784,26 +806,27 @@ struct ExerciseSummaryRow: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            // Volume or total reps
-            if exerciseLog.status != .skipped {
-                if isBodyweightExercise && exerciseVolume == 0 {
-                    Text("\(totalReps) reps")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-                } else {
-                    Text(formatVolume(exerciseVolume))
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.groveText)
-                }
+            if isExpandable {
+                Image(systemName: "chevron.down")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(showsSets ? 180 : 0))
             }
         }
-        .padding()
-        .background(Color.groveCardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(Color.groveTextSecondary)
+            Text(value)
+                .font(.subheadline.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(Color.groveText)
+        }
     }
 
     @ViewBuilder
@@ -819,73 +842,6 @@ struct ExerciseSummaryRow: View {
             Image(systemName: "circle")
                 .foregroundStyle(.secondary)
         }
-    }
-
-    @ViewBuilder
-    private var setsSummaryLine: some View {
-        let sets = completedSets
-        if sets.isEmpty && warmupSets.isEmpty {
-            Text("No sets completed")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                if !warmupSets.isEmpty {
-                    HStack(spacing: 0) {
-                        Text("W: ")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .foregroundStyle(.secondary.opacity(0.6))
-                        ForEach(Array(warmupSets.enumerated()), id: \.element.id) { index, set in
-                            if index > 0 {
-                                Text(", ")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary.opacity(0.6))
-                            }
-                            Text(formatSetDescription(set))
-                                .font(.caption)
-                                .foregroundStyle(.secondary.opacity(0.6))
-                        }
-                    }
-                }
-                if !sets.isEmpty {
-                    HStack(spacing: 0) {
-                        ForEach(Array(sets.enumerated()), id: \.element.id) { index, set in
-                            if index > 0 {
-                                Text(", ")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if isBestSet(set) {
-                                Image(systemName: "star.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(Color.groveTerracotta)
-                                Text(" \(formatSetDescription(set))")
-                                    .font(.caption)
-                                    .bold()
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Text(formatSetDescription(set))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func formatSetDescription(_ set: SetLog) -> String {
-        guard let reps = set.reps else { return "—" }
-        if let weight = set.weight, set.bodyweightModifier != .bodyweight {
-            let prefix = set.bodyweightModifier == .weighted ? "+" : (set.bodyweightModifier == .assisted ? "-" : "")
-            if weight.truncatingRemainder(dividingBy: 1) == 0 {
-                return "\(prefix)\(Int(weight))×\(reps)"
-            }
-            return String(format: "%@%.1f×%d", prefix, weight, reps)
-        }
-        return "\(reps) reps"
     }
 
     private func formatVolume(_ volume: Double) -> String {

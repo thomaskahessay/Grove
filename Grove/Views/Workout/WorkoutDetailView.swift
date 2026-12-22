@@ -487,12 +487,6 @@ private struct ExerciseDetailRow: View {
         exerciseLog.exercise?.name ?? "Unknown Exercise"
     }
 
-    private var completedSets: [SetLog] {
-        exerciseLog.sets
-            .filter { $0.isCompleted }
-            .sorted { $0.setNumber < $1.setNumber }
-    }
-
     private var statusIcon: String {
         switch exerciseLog.status {
         case .completed:
@@ -541,13 +535,10 @@ private struct ExerciseDetailRow: View {
             }
 
             // Sets
-            if !completedSets.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(completedSets, id: \.id) { setLog in
-                        SetDetailRow(setLog: setLog, unitLabel: unitLabel, isPR: prSetIDs.contains(setLog.id))
-                    }
-                }
-                .padding(.leading, 28)
+            let sets = SetEntry.finished(in: exerciseLog, prSetIDs: prSetIDs)
+            if !sets.isEmpty {
+                SetDetailTable(sets: sets, unit: unitLabel)
+                    .padding(.leading, 28)
             } else if exerciseLog.status != .skipped {
                 Text("No sets completed")
                     .font(.caption)
@@ -638,60 +629,6 @@ private struct NoteEditorSheet: View {
                 .onAppear { isFocused = true }
         }
         .presentationDetents([.medium, .large])
-    }
-}
-
-// MARK: - Set Detail Row
-
-private struct SetDetailRow: View {
-    let setLog: SetLog
-    let unitLabel: String
-    var isPR: Bool = false
-
-    private var weightText: String {
-        guard let weight = setLog.weight else { return "-" }
-        if weight.truncatingRemainder(dividingBy: 1) == 0 {
-            return "\(Int(weight))"
-        } else {
-            return String(format: "%.1f", weight)
-        }
-    }
-
-    private var repsText: String {
-        guard let reps = setLog.reps else { return "-" }
-        return "\(reps)"
-    }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Text(setLog.isWarmup ? "W:" : "Set \(setLog.workingSetNumber):")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .opacity(setLog.isWarmup ? 0.6 : 1)
-                .frame(width: 50, alignment: .leading)
-
-            Text("\(weightText) \(unitLabel)")
-                .font(.caption)
-                .fontWeight(.medium)
-                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveText)
-
-            Text("×")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text("\(repsText) reps")
-                .font(.caption)
-                .fontWeight(.medium)
-                .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveText)
-
-            if isPR {
-                Image(systemName: "star.fill")
-                    .font(.caption2)
-                    .foregroundStyle(Color.groveTerracotta)
-            }
-
-            Spacer()
-        }
     }
 }
 

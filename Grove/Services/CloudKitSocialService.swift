@@ -35,10 +35,15 @@ struct CKFriendProfile: Identifiable, Sendable {
 struct SharedExercise: Sendable {
     let name: String
     let setCount: Int
-    let summary: String? // e.g. "3×10 @ 135 lbs" when weights are shared
+    /// Empty when the weights weren't shared.
+    var sets: [SetEntry] = []
+    /// The poster's unit, not the viewer's: weights are never converted.
+    var unit = "lbs"
     let isPR: Bool
     /// Set only for a friend's custom exercises.
     var info: SharedExerciseInfo? = nil
+
+    var best: String? { SetEntry.best(of: sets)?.label(unit: unit) }
 }
 
 extension SharedExercise {
@@ -48,6 +53,41 @@ extension SharedExercise {
 
     static func unitLabel(for units: UnitSystem?) -> String {
         units == .metric ? "kg" : "lbs"
+    }
+
+    /// One exercise in a post: only finished working sets, in the order they were done.
+    static func feedEntry(for log: ExerciseLog, shareWeights: Bool, units: UnitSystem?, isPR: Bool?) -> [String: Any] {
+        var entry: [String: Any] = ["name": log.exercise?.name ?? "Exercise"]
+        // Lets friends import a custom exercise with the right muscles.
+        if let info = log.exercise.flatMap(SharedExerciseInfo.init(custom:)) {
+            entry.merge(info.feedEntry) { current, _ in current }
+        }
+        let sets = SetEntry.finished(in: log).filter { !$0.isWarmup }
+        if shareWeights {
+            entry["sets"] = sets.map(\.feedEntry)
+            entry[unitKey] = unitLabel(for: units)
+        } else {
+            entry["setCount"] = sets.count
+        }
+        entry["isPR"] = isPR
+        return entry
+    }
+
+    init(feedEntry entry: [String: Any]) {
+        let name = entry["name"] as? String ?? "Exercise"
+        let isPR = entry["isPR"] as? Bool ?? false
+        let posted = (entry["sets"] as? [[String: Any]] ?? []).map(SetEntry.init(feedEntry:))
+        // Posts from before build 16 included sets that were never done, often without reps.
+        var sets = posted.filter { $0.reps != nil }
+        if isPR, let best = SetEntry.best(of: sets), let index = sets.firstIndex(of: best) { sets[index].isPR = true }
+        self.init(
+            name: name,
+            setCount: posted.isEmpty ? entry["setCount"] as? Int ?? 0 : (sets.isEmpty ? posted.count : sets.count),
+            sets: sets,
+            unit: entry[Self.unitKey] as? String ?? Self.unitLabel(for: nil),
+            isPR: isPR,
+            info: SharedExerciseInfo(feedEntry: entry, name: name)
+        )
     }
 }
 
@@ -105,47 +145,7 @@ struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
             return []
         }
 
-        return array.map { entry in
-            let name = entry["name"] as? String ?? "Exercise"
-            var setCount = entry["setCount"] as? Int ?? 0
-            var summary: String?
-
-            if let sets = entry["sets"] as? [[String: Any]] {
-                setCount = sets.count
-                // The poster's unit, not the viewer's: weights are never converted.
-                let unit = entry[SharedExercise.unitKey] as? String ?? SharedExercise.unitLabel(for: nil)
-                summary = buildSetSummary(sets, unit: unit)
-            }
-
-            let isPR = entry["isPR"] as? Bool ?? false
-            return SharedExercise(name: name, setCount: setCount, summary: summary, isPR: isPR,
-                                  info: SharedExerciseInfo(feedEntry: entry, name: name))
-        }
-    }
-
-    private func buildSetSummary(_ sets: [[String: Any]], unit: String) -> String? {
-        guard !sets.isEmpty else { return nil }
-
-        let weights = sets.compactMap { $0["weight"] as? Double }
-        let reps = sets.compactMap { $0["reps"] as? Int }
-
-        guard weights.count == sets.count, reps.count == sets.count else { return nil }
-
-        let allSameWeight = Set(weights).count == 1
-        let allSameReps = Set(reps).count == 1
-
-        func format(_ weight: Double) -> String {
-            weight == floor(weight) ? "\(Int(weight))" : String(format: "%.1f", weight)
-        }
-
-        if allSameWeight && allSameReps {
-            return "\(sets.count)×\(reps[0]) @ \(format(weights[0])) \(unit)"
-        } else if allSameWeight {
-            return "\(format(weights[0])) \(unit) · \(reps.map(String.init).joined(separator: ","))"
-        } else {
-            guard let minW = weights.min(), let maxW = weights.max() else { return nil }
-            return "\(sets.count) sets · \(format(minW))-\(format(maxW)) \(unit)"
-        }
+        return array.map(SharedExercise.init(feedEntry:))
     }
 }
 
@@ -1232,7 +1232,7 @@ class CloudKitSocialService {
             record["workoutName"] = (workout.shareWorkoutName ? workout.name : "Workout") as CKRecordValue
             record["duration"] = (workout.shareDuration ? workout.duration : 0) as CKRecordValue
             record["exerciseCount"] = Int64(workout.shareExercises ? workout.completedExerciseCount : 0) as CKRecordValue
-            record["totalSets"] = Int64(workout.exercises.reduce(0) { $0 + $1.sets.filter { $0.isCompleted }.count }) as CKRecordValue
+            record["totalSets"] = Int64(workout.exercises.reduce(0) { $0 + $1.sets.filter { $0.isCompleted && !$0.isWarmup }.count }) as CKRecordValue
             record["completedAt"] = (workout.completedAt ?? Date()) as CKRecordValue
             record["shareExercises"] = Int64(workout.shareExercises ? 1 : 0) as CKRecordValue
             record["shareWeights"] = Int64(workout.shareWeights ? 1 : 0) as CKRecordValue
@@ -1255,22 +1255,12 @@ class CloudKitSocialService {
             if workout.shareExercises {
                 let exerciseData = workout.exercises
                     .filter { $0.status == .completed }
-                    .map { log -> [String: Any] in
-                        var entry: [String: Any] = ["name": log.exercise?.name ?? "Exercise"]
-                        // Lets friends import a custom exercise with the right muscles.
-                        if let info = log.exercise.flatMap(SharedExerciseInfo.init(custom:)) {
-                            entry.merge(info.feedEntry) { current, _ in current }
-                        }
-                        if workout.shareWeights {
-                            entry["sets"] = log.sets.map { ["weight": $0.weight as Any, "reps": $0.reps as Any] }
-                            entry[SharedExercise.unitKey] = SharedExercise.unitLabel(for: workout.user?.preferredUnits)
-                        } else {
-                            entry["setCount"] = log.sets.count
-                        }
-                        if sharePRs {
-                            entry["isPR"] = prExerciseNames.contains(log.exercise?.name ?? "")
-                        }
-                        return entry
+                    .sorted { $0.orderIndex < $1.orderIndex }
+                    .map { log in
+                        SharedExercise.feedEntry(
+                            for: log, shareWeights: workout.shareWeights, units: workout.user?.preferredUnits,
+                            isPR: sharePRs ? prExerciseNames.contains(log.exercise?.name ?? "") : nil
+                        )
                     }
                 if let jsonData = try? JSONSerialization.data(withJSONObject: exerciseData),
                    let jsonString = String(data: jsonData, encoding: .utf8) {

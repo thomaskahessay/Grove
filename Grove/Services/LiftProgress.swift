@@ -23,13 +23,7 @@ struct LiftProgress: Identifiable {
         }
 
         func label(unit: String) -> String {
-            let repsText = "\(reps) \(reps == 1 ? "rep" : "reps")"
-            switch mode {
-            case .bodyweight: return repsText
-            case .assisted: return "\(weight.formatted()) \(unit) assist × \(reps)"
-            case .weighted: return "+\(weight.formatted()) \(unit) × \(reps)"
-            case .none: return "\(weight.formatted()) \(unit) × \(reps)"
-            }
+            SetEntry(weight: weight, reps: reps, mode: mode).label(unit: unit)
         }
     }
 
@@ -136,12 +130,7 @@ struct LiftProgress: Identifiable {
     private static func session(from set: SetLog, exercise: Exercise, date: Date) -> Session? {
         guard set.isCompleted, !set.isWarmup, let reps = set.reps, reps > 0 else { return nil }
         let weight = set.weight ?? 0
-        let mode: BodyweightModifier
-        if exercise.isBodyweight {
-            mode = set.bodyweightModifier.flatMap { $0 == .none ? nil : $0 } ?? (weight > 0 ? .weighted : .bodyweight)
-        } else {
-            mode = .none
-        }
+        let mode = SetEntry.mode(of: set, isBodyweight: exercise.isBodyweight)
         guard mode == .bodyweight || weight > 0 else { return nil }
         return Session(date: date, weight: weight, reps: reps, mode: mode)
     }

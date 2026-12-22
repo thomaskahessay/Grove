@@ -235,43 +235,12 @@ struct FeedItemCard: View {
         let shown = ordered.prefix(Self.visibleExerciseCount)
         let hiddenCount = ordered.count - shown.count
         return VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(shown.enumerated()), id: \.offset) { _, exercise in
-                exerciseRow(exercise)
-            }
+            SetSummaryTable(rows: shown.map(SetSummaryTable.Row.init))
             if hiddenCount > 0 {
                 Text("+\(hiddenCount) more")
                     .font(.caption2)
                     .foregroundStyle(Color.groveTextSecondary)
                     .padding(.leading, 20)
-            }
-        }
-    }
-
-    private func exerciseRow(_ exercise: SharedExercise) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: exercise.isPR ? "star.fill" : "checkmark.circle.fill")
-                .font(.caption2)
-                .foregroundStyle(exercise.isPR ? Color.groveTerracotta : Color.groveSage)
-                .frame(width: 14)
-
-            Text(exercise.name)
-                .font(.caption)
-                .fontWeight(exercise.isPR ? .semibold : .regular)
-                .foregroundStyle(Color.groveText)
-                .lineLimit(1)
-
-            Spacer(minLength: 4)
-
-            if let summary = exercise.summary {
-                Text(summary)
-                    .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
-                    .fixedSize()
-            } else if exercise.setCount > 0 {
-                Text("\(exercise.setCount) sets")
-                    .font(.caption2)
-                    .foregroundStyle(Color.groveTextSecondary)
-                    .fixedSize()
             }
         }
     }

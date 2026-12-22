@@ -207,17 +207,19 @@ struct WorkoutInteractionDetailView: View {
 
                     Spacer()
 
-                    if let summary = exercise.summary {
-                        Text(summary)
-                            .font(.caption)
-                            .foregroundStyle(Color.groveTextSecondary)
-                    } else if exercise.setCount > 0 {
-                        Text("\(exercise.setCount) sets")
+                    if exercise.sets.isEmpty, exercise.setCount > 0 {
+                        Text(exercise.setCount == 1 ? "1 set" : "\(exercise.setCount) sets")
                             .font(.caption)
                             .foregroundStyle(Color.groveTextSecondary)
                     }
                 }
                 .padding(.vertical, 4)
+
+                if !exercise.sets.isEmpty {
+                    SetDetailTable(sets: exercise.sets, unit: exercise.unit)
+                        .padding(.leading, 22)
+                        .padding(.bottom, 6)
+                }
             }
         }
         .padding(14)

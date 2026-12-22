@@ -112,10 +112,13 @@ struct GroveApp: App {
         #if DEBUG
         // `-GrovePlantGallery`: review every plant stage and species.
         // `-GroveBodyMapGallery`: review the muscle card with sample weeks.
+        // `-GroveSetTableGallery`: review how sets are shown.
         if ProcessInfo.processInfo.arguments.contains("-GrovePlantGallery") {
             PlantGalleryView()
         } else if ProcessInfo.processInfo.arguments.contains("-GroveBodyMapGallery") {
             BodyMapGalleryView()
+        } else if ProcessInfo.processInfo.arguments.contains("-GroveSetTableGallery") {
+            SetTableGalleryView()
         } else {
             mainContent
         }
