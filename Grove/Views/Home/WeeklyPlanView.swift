@@ -5,9 +5,11 @@ struct WeeklyPlanView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Query private var allPlans: [WorkoutPlan]
+    @Query private var users: [User]
 
     @State private var weekOffset: Int = 0
     @State private var selectedDay: IdentifiableDate?
+    @State private var showingUsualWeek = false
 
     private let calendar = Calendar.current
 
@@ -97,6 +99,18 @@ struct WeeklyPlanView: View {
                     }
                     .padding(.top, 8)
 
+                    if users.first?.weeklyTemplateIDs.isEmpty == false {
+                        VStack(spacing: 6) {
+                            Button("Change every week", systemImage: "arrow.left.arrow.right") { showingUsualWeek = true }
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(Color.groveSage)
+                            Text("Tapping a day above only changes that date.")
+                                .font(.caption)
+                                .foregroundStyle(Color.groveTextSecondary)
+                        }
+                        .padding(.top, 20)
+                    }
+
                     Spacer(minLength: 40)
                 }
             }
@@ -109,6 +123,13 @@ struct WeeklyPlanView: View {
                         dismiss()
                     }
                     .fontWeight(.semibold)
+                }
+            }
+            .sheet(isPresented: $showingUsualWeek) {
+                if let user = users.first {
+                    NavigationStack {
+                        TrainingDaysView(user: user, onComplete: { showingUsualWeek = false })
+                    }
                 }
             }
             .sheet(item: $selectedDay) { identifiableDate in

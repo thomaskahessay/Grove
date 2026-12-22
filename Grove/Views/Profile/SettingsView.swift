@@ -202,7 +202,7 @@ struct SettingsView: View {
     private func trainingSection(_ user: User) -> some View {
         Section("Training") {
             Menu {
-                Button("Change training days", systemImage: "calendar") {
+                Button("Rearrange my week", systemImage: "calendar") {
                     showingTrainingDaysEditor = true
                 }
                 Button("Edit full plan", systemImage: "slider.horizontal.3") {
@@ -258,22 +258,26 @@ struct SettingsView: View {
         .listRowBackground(Color.groveCardBackground)
     }
 
-    /// "Push / Pull / Legs, Mon, Wed, Fri" on two lines. Custom splits list their days.
+    /// The split's name, then each day with its workout: "Mon Push · Wed Pull · Fri Legs".
     private func planSummary(for user: User) -> String {
         let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         let days = user.preferredTrainingSlots.sorted()
             .filter { weekdays.indices.contains($0) }
             .map { weekdays[$0] }
-            .joined(separator: ", ")
+        let title = user.preferredSplit.rawValue
 
-        var title = user.preferredSplit.rawValue
-        let ownRoutine = UserDefaults.standard.string(forKey: PlanSetupMode.defaultsKey) == PlanSetupMode.ownRoutine.rawValue
-        if ownRoutine || user.preferredSplit == .custom {
-            let names = Dictionary(templates.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-            let dayNames = user.weeklyTemplateIDs.compactMap { names[$0] }
-            if !dayNames.isEmpty { title = dayNames.joined(separator: " \u{00B7} ") }
+        let names = Dictionary(templates.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let workouts = user.weeklyTemplateIDs.compactMap { names[$0] }
+        guard !days.isEmpty, workouts.count == days.count else {
+            return days.isEmpty ? title : "\(title)\n\(days.joined(separator: ", "))"
         }
-        return days.isEmpty ? title : "\(title)\n\(days)"
+        // Keeps each day on the same line as its workout.
+        let schedule = zip(days, workouts)
+            .map { "\($0) \($1)".replacingOccurrences(of: " ", with: "\u{00A0}") }
+            .joined(separator: " \u{00B7} ")
+        // For someone's own routine the workouts say it all.
+        let ownRoutine = UserDefaults.standard.string(forKey: PlanSetupMode.defaultsKey) == PlanSetupMode.ownRoutine.rawValue
+        return ownRoutine || user.preferredSplit == .custom ? schedule : "\(title)\n\(schedule)"
     }
 
     // MARK: - Theme

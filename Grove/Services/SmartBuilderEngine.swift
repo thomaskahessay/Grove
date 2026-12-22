@@ -34,9 +34,11 @@ struct SmartBuilderEngine {
         var result: [Int: [Exercise]] = [:]
         let labels = state.dayLabels
 
-        // Group existing templates by category, preserving order for A/B matching
+        // Group existing templates by category. Standard splits match by name, so Upper A stays
+        // Upper A even when the user has put Upper B first in their week.
+        let ordered = state.selectedSplit == .custom ? existingTemplates : existingTemplates.sorted { $0.name < $1.name }
         var templatesByCategory: [TemplateCategory: [WorkoutTemplate]] = [:]
-        for template in existingTemplates {
+        for template in ordered {
             templatesByCategory[template.category, default: []].append(template)
         }
 
@@ -271,7 +273,10 @@ struct SmartBuilderEngine {
         }
 
         // Create new templates and generate plans for 3 weeks
-        let templates = createTemplates(state: state, user: user, context: context)
+        let templates = keepingWeekOrder(
+            createTemplates(state: state, user: user, context: context),
+            of: user, context: context
+        )
         generatePlansForWeeks(
             weekCount: 3,
             state: state,
@@ -282,10 +287,26 @@ struct SmartBuilderEngine {
         savePreferences(state: state, templates: templates, user: user)
     }
 
+    /// The builder always lists a split in its standard order (Push, Pull, Legs). When the
+    /// workouts are still the same ones, this puts them back on the days the user chose.
+    private static func keepingWeekOrder(
+        _ templates: [Int: WorkoutTemplate], of user: User, context: ModelContext
+    ) -> [Int: WorkoutTemplate] {
+        guard let saved = try? context.fetch(FetchDescriptor<WorkoutTemplate>()) else { return templates }
+        let namesByID = Dictionary(saved.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let oldNames = user.weeklyTemplateIDs.compactMap { namesByID[$0] }
+        let byName = Dictionary(templates.values.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        guard byName.count == templates.count, oldNames.count == templates.count,
+              Set(oldNames) == Set(byName.keys) else { return templates }
+        return Dictionary(uniqueKeysWithValues: oldNames.enumerated().map { ($0.offset, byName[$0.element]!) })
+    }
+
     /// Moves the user's existing workouts onto new weekdays without rebuilding templates.
-    /// Deletes future unstarted plans and regenerates them on the new days (used from Settings).
+    /// `order` lists the current workouts by position, in the order they should now come.
+    /// Deletes future unstarted plans and regenerates them (used from Settings and Plan My Week).
     static func updateTrainingDays(
         _ slots: [Int],
+        order: [Int],
         user: User,
         context: ModelContext
     ) {
@@ -311,7 +332,16 @@ struct SmartBuilderEngine {
         }
 
         user.preferredTrainingSlots = sortedSlots
+        user.weeklyTemplateIDs = reordered(user.weeklyTemplateIDs, by: order)
+        // Custom splits describe each day separately, so those move with their workout.
+        user.customDayNames = reordered(user.customDayNames, by: order)
+        user.customDayMuscleGroups = reordered(user.customDayMuscleGroups, by: order)
         extendPlansIfNeeded(user: user, existingPlans: remainingPlans, context: context)
+    }
+
+    /// Unchanged unless `order` covers every item exactly once.
+    private static func reordered<T>(_ items: [T], by order: [Int]) -> [T] {
+        order.sorted() == Array(items.indices) ? order.map { items[$0] } : items
     }
 
     // MARK: - Shared Helpers

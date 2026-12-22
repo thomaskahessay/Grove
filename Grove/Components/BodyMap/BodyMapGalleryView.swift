@@ -177,6 +177,7 @@ struct BodyMapGalleryView: View {
 
             Self.checkMuscles(all: all, context: context)
             Self.checkStrength(all: all)
+            Self.checkWeekOrder(schema: schema)
 
             // Hand-counted totals for the sample weeks.
             assert(typical[.chest].sets == 12)
@@ -246,6 +247,79 @@ struct BodyMapGalleryView: View {
             assert(live([body(12), added(30, 5)], records: [body(10), added(25, 5)], bodyweight: true)
                    == [0: "+2 reps over your best", 1: "+5 lbs over your best"], "Separate records")
             assert(live([(20, 30, .assisted)], records: [body(10), added(25, 5)], bodyweight: true).isEmpty)
+        }
+
+        /// Rearranging the week, then saving Edit full plan without changes, must keep every workout
+        /// on its day with its own exercises.
+        private static func checkWeekOrder(schema: Schema) {
+            func check(_ split: SplitType, _ slots: [Int], order: [Int], mode: PlanSetupMode = .generate, custom: [CustomDayConfig] = []) {
+                let container = try! ModelContainer(for: schema, configurations: [
+                    ModelConfiguration("WeekOrder-\(UUID())", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+                ])
+                let context = ModelContext(container)
+                ExerciseSeeds.seedExercises(context: context)
+                let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+                let user = User(appleUserID: "week")
+                context.insert(user)
+
+                func week() -> [WorkoutTemplate] {
+                    let saved = (try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []
+                    return user.weeklyTemplateIDs.compactMap { id in saved.first { $0.id == id } }
+                }
+                func contents() -> [String] { week().map { "\($0.name) \($0.exerciseIDs)" } }
+                /// Every plan from today on follows the saved week, once per day.
+                func plansFollowWeek() -> Bool {
+                    let calendar = Calendar.current
+                    let plans = ((try? context.fetch(FetchDescriptor<WorkoutPlan>())) ?? []).filter { !$0.isDeleted }
+                    let expected = Dictionary(uniqueKeysWithValues: zip(user.preferredTrainingSlots, week().map(\.id)))
+                    return Set(plans.map(\.date)).count == plans.count && !plans.isEmpty && plans.allSatisfy {
+                        $0.template?.id == expected[(calendar.component(.weekday, from: $0.date) + 5) % 7]
+                    }
+                }
+
+                let state = SmartBuilderState()
+                state.setupMode = .generate
+                state.daysPerWeek = slots.count
+                state.trainingDaySlots = slots
+                state.selectedSplit = split
+                state.customDayConfigs = custom
+                state.dayExerciseSelections = SmartBuilderEngine.generateDefaults(state: state, allExercises: all)
+                // Twins like Upper A and Upper B start out identical, so make every day distinct.
+                for day in slots.indices { state.dayExerciseSelections[day]?.append(all[day]) }
+                SmartBuilderEngine.createPlan(state: state, user: user, context: context)
+
+                let before = contents()
+                SmartBuilderEngine.updateTrainingDays(slots, order: order, user: user, context: context)
+                let moved = contents()
+                assert(moved == order.map { before[$0] } && moved != before, "\(split) didn't move")
+                assert(plansFollowWeek(), "\(split) plans don't match the week")
+
+                let edit = SmartBuilderState(from: user)
+                edit.setupMode = mode
+                if mode == .ownRoutine {
+                    edit.prepareDayNames(existingNames: week().map(\.name))
+                    let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+                    for (day, template) in week().enumerated() {
+                        edit.dayExerciseSelections[day] = template.exerciseIDs.compactMap { byID[$0] }
+                    }
+                    edit.finalizeOwnRoutine()
+                } else {
+                    edit.dayExerciseSelections = SmartBuilderEngine.generateDefaultsForEdit(state: edit, allExercises: all, existingTemplates: week())
+                }
+                SmartBuilderEngine.updatePlan(state: edit, user: user, context: context)
+                assert(contents() == moved, "\(split) \(mode) edit: \(contents()) vs \(moved)")
+                assert(plansFollowWeek(), "\(split) \(mode) plans don't match after editing")
+            }
+            check(.pushPullLegs, [0, 2, 4], order: [2, 1, 0])
+            check(.pushPullLegs, [0, 2, 4], order: [1, 2, 0], mode: .ownRoutine)
+            check(.upperLower, [0, 1, 3, 4], order: [2, 1, 0, 3])
+            check(.upperLower, [0, 1, 3, 4], order: [3, 0, 1, 2])
+            check(.pushPullLegs, [0, 1, 2, 3, 4, 5], order: [5, 4, 3, 2, 1, 0])
+            check(.custom, [1, 3, 5], order: [2, 0, 1], custom: [
+                .init(name: "Chest Day", muscleGroups: [.chest]), .init(name: "Back Day", muscleGroups: [.back]),
+                .init(name: "Leg Day", muscleGroups: [.legs])
+            ])
+            print("WEEK-CHECKS-DONE")
         }
 
         /// Each history is (days ago, weight, reps), oldest first.
