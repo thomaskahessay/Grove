@@ -13,6 +13,10 @@ struct StreakMomentView: View {
     let data: StreakMomentData
     var onDismiss: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The new stage is named once the plant has grown into it.
+    @State private var showsNewStage = false
+
     private var motivationalMessage: String {
         if data.isStageUp {
             return MotivationalMessages.message(for: .stageUp(stageName: data.currentStage.displayName))
@@ -31,7 +35,12 @@ struct StreakMomentView: View {
                 style: data.style,
                 size: 250,
                 showLabel: false,
-                animateStageUp: data.isStageUp,
+                growsFrom: data.isStageUp ? data.previousStage : nil,
+                onGrown: {
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.3) : .spring(response: 0.4, dampingFraction: 0.6)) {
+                        showsNewStage = true
+                    }
+                },
                 animateCelebration: !data.isStageUp
             )
 
@@ -54,6 +63,8 @@ struct StreakMomentView: View {
                 .padding(.vertical, 10)
                 .background(Color.groveTerracotta.opacity(0.1))
                 .clipShape(Capsule())
+                .scaleEffect(showsNewStage || reduceMotion ? 1 : 0.6)
+                .opacity(showsNewStage ? 1 : 0)
             }
 
             // Message
@@ -63,6 +74,8 @@ struct StreakMomentView: View {
                 .italic()
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
+                // It names the new stage too, so it waits for the plant.
+                .opacity(data.isStageUp && !showsNewStage ? 0 : 1)
 
             Spacer()
 
@@ -82,6 +95,7 @@ struct StreakMomentView: View {
             .padding(.bottom, 40)
         }
         .background(Color.groveBackground)
+        .sensoryFeedback(.success, trigger: showsNewStage)
     }
 }
 

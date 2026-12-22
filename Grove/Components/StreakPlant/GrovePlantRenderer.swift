@@ -17,22 +17,35 @@ enum GrovePlantRenderer {
 
     // MARK: - Entry point
 
-    static func draw(
-        context: inout GraphicsContext,
-        size: CGSize,
-        stage: PlantStage,
-        style: PlantStyle,
-        isWilted: Bool,
-        elapsed: TimeInterval,
-        sway: CGFloat,
-        showsGround: Bool = true,
-        trainedToday: Bool = false
-    ) {
+    /// A plant part-way from an earlier stage into the one being drawn.
+    struct Growth {
+        let from: PlantStage
+        /// 0 is the old stage, 1 the new one.
+        let progress: CGFloat
+        /// Off fades between the stages without moving anything (Reduce Motion).
+        var moves = true
+    }
+
+    /// The parts of a scene that move separately while growing, for drawing each to an image.
+    enum Part { case plant, surroundings }
+
+    static func draw(_ part: Part, context: inout GraphicsContext, size: CGSize, stage: PlantStage, style: PlantStyle,
+                     elapsed: TimeInterval, sway: CGFloat, showsGround: Bool) {
+        let c = makeContext(size: size, stage: stage, style: style, isWilted: false,
+                            elapsed: elapsed, sway: sway, showsGround: showsGround)
+        switch part {
+        case .plant: drawPlant(&context, c)
+        case .surroundings: drawSurroundings(&context, c)
+        }
+    }
+
+    private static func makeContext(size: CGSize, stage: PlantStage, style: PlantStyle, isWilted: Bool,
+                                    elapsed: TimeInterval, sway: CGFloat, showsGround: Bool) -> Ctx {
         let u = min(size.width, size.height)
         var rng = SeededRandom(state: style.seed &+ 0x9E3779B97F4A7C15)
         let shift = Double(rng.range(-1, 1))
         let flip: CGFloat = style.seed & 1 == 1 ? -1 : 1
-        let c = Ctx(
+        return Ctx(
             u: u,
             cx: size.width / 2,
             groundY: size.height - u * 0.14,
@@ -48,46 +61,168 @@ enum GrovePlantRenderer {
             flip: flip,
             lean: rng.range(0.006, 0.026) * flip
         )
+    }
+
+    static func draw(
+        context: inout GraphicsContext,
+        size: CGSize,
+        stage: PlantStage,
+        style: PlantStyle,
+        isWilted: Bool,
+        elapsed: TimeInterval,
+        sway: CGFloat,
+        showsGround: Bool = true,
+        trainedToday: Bool = false,
+        growth: Growth? = nil
+    ) {
+        func makeContext(_ stage: PlantStage) -> Ctx {
+            Self.makeContext(size: size, stage: stage, style: style, isWilted: isWilted, elapsed: elapsed, sway: sway, showsGround: showsGround)
+        }
+        let c = makeContext(stage)
+        // Finished growing is the same as not growing.
+        let growth = growth.flatMap { $0.progress < 1 && !isWilted ? $0 : nil }
 
         let showsBloom = trainedToday && !isWilted
         if showsBloom {
             drawTrainedTodayGlow(&context, c)
         }
-        if stage == .groveTree && !isWilted {
-            drawGroveGlow(&context, c)
-        }
-        if showsGround {
-            drawGround(&context, c, halfWidth: stage == .groveTree ? 0.46 : 0.40)
-        } else {
-            // Scenes with their own ground (the grove strip) get just a contact shadow.
-            softEllipse(&context, c, center: CGPoint(x: c.cx, y: c.groundY + c.u * 0.005),
-                        size: CGSize(width: c.u * (stage.rawValue >= PlantStage.youngTree.rawValue ? 0.34 : 0.2), height: c.u * 0.035),
-                        color: soilDeep.opacity(0.28), blur: c.u * 0.01)
-        }
+        drawSurroundings(&context, c, growingFrom: growth)
 
         // A wilted plant leans over, drained of colour; flowers, fruit and the bird are gone.
         var g = context
         if isWilted {
             g.translateBy(x: c.cx, y: c.groundY)
-            g.rotate(by: .degrees(-6 * Double(flip)))
+            g.rotate(by: .degrees(-6 * Double(c.flip)))
             g.translateBy(x: -c.cx, y: -c.groundY)
         }
 
-        switch stage {
+        if let growth {
+            drawGrowth(&g, from: makeContext(growth.from), to: c, growth)
+        } else {
+            drawPlant(&g, c)
+        }
+        if showsBloom {
+            drawTrainedTodayBlooms(&g, c)
+        }
+    }
+
+    /// Everything behind the plant: the Grove Tree's glow and the ground.
+    private static func drawSurroundings(_ g: inout GraphicsContext, _ c: Ctx, growingFrom growth: Growth? = nil) {
+        if c.stage == .groveTree && !c.wilted {
+            var glow = g
+            glow.opacity = Double(growth?.progress ?? 1)
+            drawGroveGlow(&glow, c)
+        }
+        if c.showsGround {
+            func halfWidth(_ stage: PlantStage) -> CGFloat { stage == .groveTree ? 0.46 : 0.40 }
+            let old = halfWidth(growth?.from ?? c.stage)
+            drawGround(&g, c, halfWidth: old + (halfWidth(c.stage) - old) * smooth(growth?.progress ?? 1, 0, 1))
+        } else {
+            // Scenes with their own ground (the grove strip) get just a contact shadow.
+            softEllipse(&g, c, center: CGPoint(x: c.cx, y: c.groundY + c.u * 0.005),
+                        size: CGSize(width: c.u * (c.stage >= .youngTree ? 0.34 : 0.2), height: c.u * 0.035),
+                        color: soilDeep.opacity(0.28), blur: c.u * 0.01)
+        }
+    }
+
+    private static func drawPlant(_ g: inout GraphicsContext, _ c: Ctx) {
+        switch c.stage {
         case .seed: drawSeedStage(&g, c)
         case .sprout: drawSprout(&g, c)
         case .seedling: drawSeedling(&g, c)
         case .youngPlant: drawYoungPlant(&g, c)
         case .bush, .floweringBush, .sapling, .youngTree, .tree, .groveTree:
-            if style.species == .pine {
+            if c.species == .pine {
                 drawPineStage(&g, c)
             } else {
                 drawBroadleafStage(&g, c)
             }
         }
-        if showsBloom {
-            drawTrainedTodayBlooms(&g, c)
+    }
+
+    // MARK: - Growing into the next stage
+
+    /// How to show each plant part-way through: stretched from `anchor`, and faded.
+    struct GrowthPose {
+        struct Plant {
+            var scale = CGSize(width: 1, height: 1)
+            var opacity: CGFloat
         }
+        let old: Plant
+        let new: Plant
+        /// Where the plant meets the ground, in a square frame.
+        static let anchor = UnitPoint(x: 0.5, y: 0.86)
+    }
+
+    /// Both stages are stretched to the same height, so the two leaves they share at the top
+    /// line up while one takes over from the other.
+    static func pose(for growth: Growth, to stage: PlantStage, species: PlantSpecies) -> GrowthPose {
+        let old = growth.from
+        let p = min(max(growth.progress, 0), 1)
+        // The old plant stays solid until the new one covers it, so nothing looks see-through.
+        let oldOpacity = 1 - smooth(p, 0.46, 0.60)
+        let newOpacity = smooth(p, 0.28, 0.52)
+        guard growth.moves else {
+            return GrowthPose(old: .init(opacity: oldOpacity), new: .init(opacity: newOpacity))
+        }
+
+        // Dips slightly before pushing up, then settles from just above full height.
+        let dip = -0.05 * sin(.pi * smooth(p, 0, 0.22))
+        let rise = smooth(p, 0.15, 0.80)
+        let settle = 0.05 * sin(.pi * smooth(p, 0.66, 1))
+        let oldTop = topUp(old, species)
+        let newTop = topUp(stage, species)
+        let height = (oldTop + (newTop - oldTop) * rise) * (1 + dip + settle)
+
+        // Crowns stay full as they grow, except when one lifts off the ground on a new trunk.
+        // A first crown swells out from the stem.
+        let hadCrown = old >= .bush
+        let tuck: CGFloat = hadCrown && stage != .sapling ? 0.12 : 0.55
+        let startSpread: CGFloat = hadCrown ? (stage == .sapling ? 0.7 : 0.9) : (stage >= .bush ? 0.3 : 0.7)
+        // The old plant tucks in as it goes, or its wider parts would linger as a ghost outline.
+        let oldSpread = 1 - tuck * smooth(p, 0.34, 0.58)
+        let newSpread = startSpread + (1 - startSpread) * smooth(p, 0.28, 0.86)
+
+        // A seed stays put and lets the sprout push out of it.
+        let oldScale = old == .seed ? CGSize(width: 1, height: 1)
+            : CGSize(width: height / oldTop * oldSpread, height: height / oldTop)
+        return GrowthPose(old: .init(scale: oldScale, opacity: oldOpacity),
+                          new: .init(scale: CGSize(width: height / newTop * newSpread, height: height / newTop), opacity: newOpacity))
+    }
+
+    private static func drawGrowth(_ g: inout GraphicsContext, from old: Ctx, to new: Ctx, _ growth: Growth) {
+        let pose = pose(for: growth, to: new.stage, species: new.species)
+        for (c, plant) in [(old, pose.old), (new, pose.new)] where plant.opacity > 0 {
+            var faded = g
+            faded.opacity = Double(plant.opacity)
+            // One layer, so overlapping leaves fade as a single picture.
+            faded.drawLayer { layer in
+                layer.translateBy(x: c.cx, y: c.groundY)
+                layer.scaleBy(x: plant.scale.width, y: plant.scale.height)
+                layer.translateBy(x: -c.cx, y: -c.groundY)
+                drawPlant(&layer, c)
+            }
+        }
+    }
+
+    /// How high the plant's top leaves sit above the ground.
+    private static func topUp(_ stage: PlantStage, _ species: PlantSpecies) -> CGFloat {
+        switch stage {
+        case .seed: return 0.075
+        case .sprout: return 0.20
+        case .seedling: return 0.34
+        case .youngPlant: return 0.42
+        default:
+            if species == .pine { return pineSpec(stage).apexUp }
+            let spec = crownSpec(stage, species)
+            return spec.centerUp + spec.radius * 1.1
+        }
+    }
+
+    /// 0 before `start`, 1 after `end`, eased between.
+    private static func smooth(_ x: CGFloat, _ start: CGFloat, _ end: CGFloat) -> CGFloat {
+        let t = min(max((x - start) / (end - start), 0), 1)
+        return t * t * (3 - 2 * t)
     }
 
     // MARK: - Trained today
@@ -104,7 +239,7 @@ enum GrovePlantRenderer {
                 let spec = pineSpec(c.stage)
                 return (spec.apexUp - spec.height * 0.5, spec.halfWidth * 0.85)
             }
-            let spec = crownSpec(c)
+            let spec = crownSpec(c.stage, c.species)
             return (spec.centerUp, spec.radius)
         }
     }
@@ -644,9 +779,9 @@ enum GrovePlantRenderer {
         let saplings: Bool
     }
 
-    private static func crownSpec(_ c: Ctx) -> CrownSpec {
-        let cherry = c.species == .cherry
-        switch c.stage {
+    private static func crownSpec(_ stage: PlantStage, _ species: PlantSpecies) -> CrownSpec {
+        let cherry = species == .cherry
+        switch stage {
         case .bush:
             return CrownSpec(centerUp: 0.24, radius: 0.19, trunkUp: 0.08, trunkHalf: 0.016, forked: false,
                              flowers: 0, fruitClusters: 0, gaps: false, nest: false, saplings: false)
@@ -669,7 +804,7 @@ enum GrovePlantRenderer {
     }
 
     private static func drawBroadleafStage(_ g: inout GraphicsContext, _ c: Ctx) {
-        let spec = crownSpec(c)
+        let spec = crownSpec(c.stage, c.species)
         let R = c.u * spec.radius
         let crownCenter = c.point(0, spec.centerUp)
         let crownBaseY = crownCenter.y + R * 0.70

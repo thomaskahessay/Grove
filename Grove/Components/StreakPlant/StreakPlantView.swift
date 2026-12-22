@@ -8,7 +8,9 @@ struct StreakPlantView: View {
     var style: PlantStyle = .default
     var size: CGFloat = 200
     var showLabel: Bool = true
-    var animateStageUp: Bool = false
+    /// Grows from this earlier stage when it appears.
+    var growsFrom: PlantStage?
+    var onGrown: () -> Void = {}
     var animateCelebration: Bool = false
     /// Off in scenes that draw their own ground, like the grove strip.
     var showsGround: Bool = true
@@ -17,39 +19,123 @@ struct StreakPlantView: View {
     /// Off for decorative uses (e.g. a page background) so it doesn't redraw every frame.
     var isAnimated: Bool = true
 
-    @State private var stageUpScale: CGFloat = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = Date.now
+    @State private var growthStart: Date?
+    @State private var hasGrown = false
+    @State private var growthImages: GrowthImages?
+    @Environment(\.displayScale) private var displayScale
     @State private var celebrationScale: CGFloat = 1.0
 
     private var stage: PlantStage {
         isWilted ? wiltedAtStage : PlantStage.from(streak: streak)
     }
 
+    /// Each part drawn once, before growing. iOS can move and fade finished images smoothly on
+    /// any phone, where redrawing two detailed plants every frame falls behind.
+    private struct GrowthImages {
+        let oldPlant, newPlant, oldSurroundings, newSurroundings: UIImage
+    }
+
+    /// Long enough for the sheet to finish sliding up first.
+    private static let growthDelay: TimeInterval = 0.6
+    private var growthDuration: TimeInterval { reduceMotion ? 0.8 : 2.0 }
+
+    private func growing(from old: PlantStage, _ images: GrowthImages, at date: Date) -> some View {
+        let elapsed = growthStart.map { date.timeIntervalSince($0) } ?? 0
+        let progress = min(max(elapsed / growthDuration, 0), 1)
+        let pose = GrovePlantRenderer.pose(for: .init(from: old, progress: progress, moves: !reduceMotion),
+                                           to: stage, species: style.species)
+        return ZStack {
+            Image(uiImage: images.oldSurroundings)
+            if stage == .groveTree {
+                // The only stage with different surroundings: a wider bed and a glow.
+                Image(uiImage: images.newSurroundings).opacity(progress)
+            }
+            ForEach([(images.oldPlant, pose.old), (images.newPlant, pose.new)], id: \.0) { image, plant in
+                Image(uiImage: image)
+                    .scaleEffect(plant.scale, anchor: GrovePlantRenderer.GrowthPose.anchor)
+                    .opacity(plant.opacity)
+            }
+        }
+    }
+
+    private func grow(from old: PlantStage) async {
+        // Drawing the images can take a moment, so do it once the sheet is still.
+        try? await Task.sleep(for: .seconds(Self.growthDelay))
+        guard !Task.isCancelled else { return }
+        // The new plant is caught mid-sway where the live one will take over.
+        let end = Date.now.addingTimeInterval(growthDuration)
+        if let oldPlant = image(of: .plant, old, at: appeared), let newPlant = image(of: .plant, stage, at: end),
+           let oldSurroundings = image(of: .surroundings, old, at: appeared),
+           let newSurroundings = image(of: .surroundings, stage, at: end) {
+            growthImages = GrowthImages(oldPlant: oldPlant, newPlant: newPlant,
+                                        oldSurroundings: oldSurroundings, newSurroundings: newSurroundings)
+        }
+        growthStart = .now
+
+        // Announced as it reaches full height, just before it settles.
+        try? await Task.sleep(for: .seconds(growthDuration * 0.85))
+        guard !Task.isCancelled else { return }
+        onGrown()
+        try? await Task.sleep(for: .seconds(growthDuration * 0.15))
+        hasGrown = true
+        growthImages = nil
+    }
+
+    private func image(of part: GrovePlantRenderer.Part, _ stage: PlantStage, at date: Date) -> UIImage? {
+        let time = date.timeIntervalSinceReferenceDate
+        let renderer = ImageRenderer(content: Canvas { context, canvasSize in
+            GrovePlantRenderer.draw(part, context: &context, size: canvasSize, stage: stage, style: style,
+                                    elapsed: time, sway: sway(at: time), showsGround: showsGround)
+        }.frame(width: size, height: size))
+        renderer.scale = displayScale
+        // Finishes the drawing now, rather than when it's first shown.
+        return renderer.uiImage?.preparingForDisplay()
+    }
+
+    private func plant(_ stage: PlantStage, elapsed: TimeInterval) -> some View {
+        Canvas { context, canvasSize in
+            GrovePlantRenderer.draw(
+                context: &context,
+                size: canvasSize,
+                stage: stage,
+                style: style,
+                isWilted: isWilted,
+                elapsed: elapsed,
+                sway: sway(at: elapsed),
+                showsGround: showsGround,
+                trainedToday: trainedToday
+            )
+        }
+        .frame(width: size, height: size)
+        .drawingGroup()
+    }
+
+    private func sway(at time: TimeInterval) -> CGFloat {
+        let primaryDrift = sin(time * 0.5)
+        let secondaryGust = sin(time * 1.1 + 0.9) * 0.42
+        let leafRustle = sin(time * 2.4 + 1.8) * 0.16
+        return CGFloat(primaryDrift + secondaryGust + leafRustle) * size * 0.009
+    }
+
     var body: some View {
         VStack(spacing: 12) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimated)) { timeline in
-                let elapsed = timeline.date.timeIntervalSinceReferenceDate
-                let primaryDrift = sin(elapsed * 0.5)
-                let secondaryGust = sin(elapsed * 1.1 + 0.9) * 0.42
-                let leafRustle = sin(elapsed * 2.4 + 1.8) * 0.16
-                let swayOffset = CGFloat(primaryDrift + secondaryGust + leafRustle) * size * 0.009
-
-                Canvas { context, canvasSize in
-                    GrovePlantRenderer.draw(
-                        context: &context,
-                        size: canvasSize,
-                        stage: stage,
-                        style: style,
-                        isWilted: isWilted,
-                        elapsed: elapsed,
-                        sway: swayOffset,
-                        showsGround: showsGround,
-                        trainedToday: trainedToday
-                    )
+            Group {
+                if let growsFrom, !hasGrown {
+                    if let growthImages {
+                        TimelineView(.animation) { growing(from: growsFrom, growthImages, at: $0.date) }
+                    } else {
+                        plant(growsFrom, elapsed: appeared.timeIntervalSinceReferenceDate)
+                    }
+                } else {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimated)) { timeline in
+                        plant(stage, elapsed: timeline.date.timeIntervalSinceReferenceDate)
+                    }
                 }
-                .frame(width: size, height: size)
-                .drawingGroup()
             }
-            .scaleEffect(stageUpScale * celebrationScale)
+            .frame(width: size, height: size)
+            .scaleEffect(celebrationScale)
 
             if showLabel {
                 if isWilted {
@@ -66,15 +152,7 @@ struct StreakPlantView: View {
             }
         }
         .onAppear {
-            if animateStageUp {
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.5)) {
-                    stageUpScale = 1.15
-                }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.6).delay(0.4)) {
-                    stageUpScale = 1.0
-                }
-            }
-            if animateCelebration {
+            if animateCelebration, !reduceMotion {
                 withAnimation(.easeInOut(duration: 0.6).repeatCount(2, autoreverses: true)) {
                     celebrationScale = 1.05
                 }
@@ -82,6 +160,9 @@ struct StreakPlantView: View {
                     celebrationScale = 1.0
                 }
             }
+        }
+        .task {
+            if let growsFrom, growthStart == nil { await grow(from: growsFrom) }
         }
     }
 }
