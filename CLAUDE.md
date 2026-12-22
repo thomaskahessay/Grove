@@ -7,7 +7,7 @@ Grove is a native iOS 26 workout tracking app built exclusively on Apple framewo
 ## Tech Stack (No Third-Party Dependencies)
 
 - **UI**: SwiftUI + iOS 26 Liquid Glass
-- **Data**: SwiftData, local-only (`cloudKitDatabase: .none` in `GroveApp.swift`; no CloudKit schema for models). CloudKit is used only by `CloudKitSocialService` for the social feed.
+- **Data**: SwiftData, local-only (`cloudKitDatabase: .none` in `DataStore.swift`; no CloudKit schema for models). CloudKit is used only by `CloudKitSocialService` for the social feed.
 - **Auth**: Sign in with Apple (AuthenticationServices)
 - **Health**: HealthKit + HealthKitUI (read-only from Apple Watch)
 - **Charts**: Swift Charts
@@ -76,6 +76,7 @@ Grove/
 
 - **Never use `.rawValue` in `#Predicate`** -- SwiftData stores enums natively; `.rawValue` causes runtime crash
 - **Never compare captured enum variables in `#Predicate`** -- SwiftData cannot serialize them; fetch broader results and filter in memory
+- **Never fall back to an empty or in-memory store** -- `DataStore` shows `DataStoreErrorView` when the database can't open; a blank app makes people delete it and lose everything
 - **`try?` masks predicate failures** -- a nil result might be a predicate error, not "no results"
 - **PR system**: highest weight only; `PRType.estimatedOneRM` exists for legacy data but is never created
 

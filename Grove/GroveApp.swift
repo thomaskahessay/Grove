@@ -57,7 +57,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct GroveApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    let modelContainer: ModelContainer
+    let dataStore: DataStore
     let socialService: CloudKitSocialService
 
     init() {
@@ -72,38 +72,16 @@ struct GroveApp: App {
         #endif
         AppDelegate.socialService = socialService
 
-        let schema = Schema([
-            User.self,
-            Exercise.self,
-            Workout.self,
-            ExerciseLog.self,
-            SetLog.self,
-            WorkoutTemplate.self,
-            WorkoutPlan.self,
-            Achievement.self,
-            PersonalRecord.self,
-            CreatineLog.self
-        ])
-
-        do {
-            let modelConfiguration = ModelConfiguration(schema: schema, cloudKitDatabase: .none)
-            modelContainer = try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            print("[Grove] ERROR: Persistent store failed: \(error). Using in-memory fallback.")
-            do {
-                let fallbackConfig = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-                modelContainer = try ModelContainer(for: schema, configurations: [fallbackConfig])
-            } catch {
-                fatalError("[Grove] FATAL: Could not initialize any ModelContainer: \(error)")
-            }
-            AppDelegate.modelContainer = modelContainer
-            socialService.postQueue.configure(modelContainer: modelContainer)
-            return // Skip migrations on fresh in-memory store
+        let socialService = socialService
+        dataStore = DataStore { container in
+            AppDelegate.modelContainer = container
+            socialService.postQueue.configure(modelContainer: container)
+            Self.prepare(container)
         }
+    }
 
-        AppDelegate.modelContainer = modelContainer
-        socialService.postQueue.configure(modelContainer: modelContainer)
-
+    /// Seeds and migrations, run each time the database opens.
+    private static func prepare(_ modelContainer: ModelContainer) {
         // Seed built-in exercises on first launch
         let context = ModelContext(modelContainer)
         ExerciseSeeds.seedExercises(context: context)
@@ -154,17 +132,21 @@ struct GroveApp: App {
 
     var body: some Scene {
         WindowGroup {
-            rootView
-                .onOpenURL { url in
-                    if let template = SharedTemplate.from(url: url) {
-                        pendingTemplate = template
+            if let container = dataStore.container {
+                rootView
+                    .onOpenURL { url in
+                        if let template = SharedTemplate.from(url: url) {
+                            pendingTemplate = template
+                        }
                     }
-                }
-                .sheet(item: $pendingTemplate) { template in
-                    TemplateImportSheet(sharedTemplate: template)
-                }
+                    .sheet(item: $pendingTemplate) { template in
+                        TemplateImportSheet(sharedTemplate: template)
+                    }
+                    .modelContainer(container)
+            } else if let failure = dataStore.failure {
+                DataStoreErrorView(failure: failure, onRetry: dataStore.open)
+            }
         }
-        .modelContainer(modelContainer)
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .background:
@@ -176,6 +158,9 @@ struct GroveApp: App {
                     }
                 }
             case .active:
+                // It may have failed only because the phone was still locked.
+                dataStore.open()
+                guard dataStore.container != nil else { return }
                 Task { @MainActor in
                     NotificationService.shared.cancelAbandonedWorkoutReminder()
                     // Everyone in the grove first (someone may have joined, or changed
