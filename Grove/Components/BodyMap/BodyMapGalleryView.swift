@@ -12,8 +12,10 @@ struct BodyMapGalleryView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     section(samples.typical, samples.lifts)
+                    rhythmCard(samples.rhythm, samples.feel, streak: 9, creatine: .init(logged: 15, daysSoFar: 21))
                     section(samples.everything, [])
                     section(samples.resting, [])
+                    rhythmCard(samples.newcomer, FeelStats(workouts: []), streak: 1, creatine: nil)
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 60)
@@ -27,11 +29,19 @@ struct BodyMapGalleryView: View {
         GrowthSection(coverage: coverage, lifts: lifts, unit: "lbs", openLift: { _ in }, showAllLifts: {})
     }
 
+    private func rhythmCard(_ rhythm: TrainingRhythm, _ feel: FeelStats, streak: Int, creatine: RhythmCard.Creatine?) -> some View {
+        RhythmCard(rhythm: rhythm, plantStyle: .default, currentStreak: streak, longestStreak: 23,
+                   feel: feel, creatine: creatine, openCreatine: {})
+    }
+
     @MainActor
     private struct Samples {
         // Kept alive because the lifts hold on to its exercises.
         private let container: ModelContainer
         let lifts: [LiftProgress]
+        let rhythm: TrainingRhythm
+        let newcomer: TrainingRhythm
+        let feel: FeelStats
         let typical: MuscleCoverage
         let everything: MuscleCoverage
         let resting: MuscleCoverage
@@ -95,6 +105,44 @@ struct BodyMapGalleryView: View {
                 records: [record("Barbell Bench Press", 60, daysAgo: 70), record("Barbell Bench Press", 100, daysAgo: 1),
                           record("Overhead Press", 100, daysAgo: 1), record("Barbell Squat", 100, daysAgo: 12)]
             )
+            // Fixed to a Wednesday, so the weeks come out the same whenever this runs.
+            let calendar = Calendar.current
+            let monday = calendar.dateInterval(of: .weekOfYear, for: .now).map { calendar.startOfDay(for: $0.start) } ?? .now
+            let weekStart = calendar.nextDate(after: monday.addingTimeInterval(-1), matching: .init(weekday: 2), matchingPolicy: .nextTime) ?? monday
+            let wednesday = calendar.date(byAdding: .hour, value: 60, to: weekStart) ?? .now
+            func trained(_ perWeek: [Int]) -> [Workout] {
+                perWeek.enumerated().flatMap { index, count in
+                    (0..<count).map { day in
+                        let session = Workout(name: "Sample")
+                        context.insert(session)
+                        let weeksAgo = perWeek.count - 1 - index
+                        session.completedAt = calendar.date(byAdding: .hour, value: 9 + 24 * (day - 7 * weeksAgo), to: weekStart)
+                        session.feelRating = 3 + (index + day) % 3
+                        return session
+                    }
+                }
+            }
+            func plan(daysAgo: Int, done: Bool) -> WorkoutPlan {
+                let plan = WorkoutPlan(date: calendar.startOfDay(for: calendar.date(byAdding: .day, value: -daysAgo, to: wednesday) ?? .now))
+                context.insert(plan)
+                plan.completedWorkout = done ? legs : nil
+                return plan
+            }
+            let steady = trained([1, 3, 0, 4, 2, 3, 3, 1])
+            // Today's unfinished plan and one older than four weeks must not count.
+            let plans = [plan(daysAgo: 0, done: false), plan(daysAgo: 2, done: true), plan(daysAgo: 5, done: false),
+                         plan(daysAgo: 7, done: true), plan(daysAgo: 40, done: true)]
+            let steadyRhythm = TrainingRhythm(workouts: steady, plans: plans, goal: 3, now: wednesday)
+            let firstWeek = TrainingRhythm(workouts: trained([2]), plans: [], goal: 3, now: wednesday)
+            feel = FeelStats(workouts: steady)
+            assert(steadyRhythm.weeks.map(\.workouts) == [1, 3, 0, 4, 2, 3, 3, 1])
+            assert(steadyRhythm.takeaway == "You reached your goal in 4 of the last 7 weeks.")
+            assert(steadyRhythm.plannedWorkouts == 3 && steadyRhythm.completedPlans == 2)
+            assert(firstWeek.weeks.filter(\.hasStarted).count == 1)
+            assert(firstWeek.takeaway == "1 more workout this week and your plant blooms.")
+            rhythm = steadyRhythm
+            newcomer = firstWeek
+
             func lift(_ name: String) -> LiftProgress { lifts.first { $0.exercise.name == name }! }
             assert(lifts.first?.exercise.name == "Barbell Bench Press" && lift("Barbell Bench Press").isNewPR)
             assert(lift("Barbell Bench Press").trend.map(\.weight) == [70, 80, 80, 85, 90, 95, 100])

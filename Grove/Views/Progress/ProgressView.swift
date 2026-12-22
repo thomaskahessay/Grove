@@ -70,14 +70,16 @@ struct ProgressView: View {
                             openLift: { selectedExerciseForDetail = $0 },
                             showAllLifts: { showingExercisePicker = true }
                         )
-                        consistencySection
-                        let feelStats = FeelStats(workouts: completedWorkouts)
-                        if feelStats.hasEnoughData {
-                            FeelTrendCard(stats: feelStats)
-                        }
-                        if currentUser?.trackCreatine == true {
-                            creatineConsistencyCard
-                                .onTapGesture { showingCreatineCalendar = true }
+                        if let user = currentUser {
+                            RhythmCard(
+                                rhythm: TrainingRhythm(workouts: completedWorkouts, plans: allPlans, goal: user.preferredDaysPerWeek),
+                                plantStyle: user.plantStyle,
+                                currentStreak: user.currentStreak,
+                                longestStreak: user.longestStreak,
+                                feel: FeelStats(workouts: completedWorkouts),
+                                creatine: user.trackCreatine ? creatineThisMonth : nil,
+                                openCreatine: { showingCreatineCalendar = true }
+                            )
                         }
                         programSection
                         insightsCard
@@ -304,217 +306,6 @@ struct ProgressView: View {
         .padding(16)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-    }
-
-    // MARK: - Section 4: Consistency
-
-    private var consistencySection: some View {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-
-        // Adherence over last 4 weeks
-        let fourWeeksAgo = calendar.date(byAdding: .day, value: -28, to: today)!
-        let recentPlans = allPlans.filter { !$0.isRestDay && $0.date >= fourWeeksAgo && $0.date <= today }
-        let completedPlanCount = recentPlans.filter { $0.completedWorkout != nil }.count
-        let adherencePercent = recentPlans.isEmpty ? 0 : Int(Double(completedPlanCount) / Double(recentPlans.count) * 100)
-
-        // Weekly workout counts (last 8 weeks)
-        let weeklyData = weeklyWorkoutCounts(weeksBack: 8)
-
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Consistency")
-                .font(.headline)
-                .foregroundStyle(Color.groveText)
-
-            VStack(spacing: 16) {
-                // Adherence
-                if !recentPlans.isEmpty {
-                    HStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Plan Adherence")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text("\(adherencePercent)%")
-                                .font(.title)
-                                .fontWeight(.bold)
-                                .foregroundStyle(adherencePercent >= 75 ? Color.groveSage : Color.groveTerracotta)
-                        }
-
-                        Spacer()
-
-                        // Progress ring
-                        ZStack {
-                            Circle()
-                                .stroke(Color.groveWarmSand.opacity(0.3), lineWidth: 6)
-                            Circle()
-                                .trim(from: 0, to: Double(adherencePercent) / 100)
-                                .stroke(
-                                    adherencePercent >= 75 ? Color.groveSage : Color.groveTerracotta,
-                                    style: StrokeStyle(lineWidth: 6, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                        }
-                        .frame(width: 50, height: 50)
-                    }
-                    .padding(.horizontal, 16)
-
-                    Divider().padding(.horizontal, 16)
-                }
-
-                // Weekly frequency chart
-                if !weeklyData.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Workouts per Week")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, 16)
-
-                        Chart {
-                            ForEach(weeklyData) { week in
-                                BarMark(
-                                    x: .value("Week", week.label),
-                                    y: .value("Count", week.count)
-                                )
-                                .foregroundStyle(Color.groveSage.gradient)
-                                .cornerRadius(4)
-                            }
-
-                            if let goal = currentUser?.preferredDaysPerWeek, goal > 0 {
-                                RuleMark(y: .value("Goal", goal))
-                                    .foregroundStyle(Color.groveTerracotta.opacity(0.6))
-                                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                                    .annotation(position: .top, alignment: .trailing) {
-                                        Text("Goal")
-                                            .font(.system(size: 9))
-                                            .foregroundStyle(Color.groveTerracotta)
-                                    }
-                            }
-                        }
-                        .chartYAxis {
-                            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
-                                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                                    .foregroundStyle(Color.groveWarmSand.opacity(0.3))
-                                // Hierarchical .secondary renders invisible on y-axis labels here; use an explicit color.
-                                AxisValueLabel()
-                                    .foregroundStyle(Color.groveText.opacity(0.45))
-                            }
-                        }
-                        .chartXAxis {
-                            AxisMarks { _ in
-                                AxisValueLabel()
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(height: 120)
-                        .padding(.horizontal, 16)
-                    }
-                }
-
-                // Streak row
-                if let user = currentUser {
-                    HStack(spacing: 24) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "flame.fill")
-                                .foregroundStyle(Color.groveTerracotta)
-                            Text("\(user.currentStreak)")
-                                .fontWeight(.semibold)
-                                .foregroundStyle(Color.groveText)
-                            Text("current")
-                                .foregroundStyle(.secondary)
-                        }
-                        .font(.subheadline)
-
-                        HStack(spacing: 6) {
-                            Image(systemName: "trophy.fill")
-                                .foregroundStyle(Color.groveWarmSand)
-                            Text("\(user.longestStreak)")
-                                .fontWeight(.semibold)
-                                .foregroundStyle(Color.groveText)
-                            Text("longest")
-                                .foregroundStyle(.secondary)
-                        }
-                        .font(.subheadline)
-
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                }
-            }
-            .padding(.vertical, 16)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-        }
-    }
-
-    // MARK: - Creatine Consistency
-
-    private var creatineConsistencyCard: some View {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let startOfMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: today))!
-        let daysInMonth = calendar.range(of: .day, in: .month, for: today)!.count
-        let dayOfMonth = calendar.component(.day, from: today)
-
-        let logsThisMonth = creatineLogs.filter {
-            calendar.startOfDay(for: $0.date) >= startOfMonth
-        }
-        let loggedCount = logsThisMonth.count
-        let progress = Double(loggedCount) / Double(dayOfMonth)
-
-        let monthFormatter: DateFormatter = {
-            let f = DateFormatter()
-            f.dateFormat = "MMMM"
-            return f
-        }()
-        let monthName = monthFormatter.string(from: today)
-
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "drop.fill")
-                    .foregroundStyle(Color.groveSage)
-                Text("Creatine")
-                    .font(.headline)
-                    .foregroundStyle(Color.groveText)
-                Spacer()
-                Text("\(loggedCount)/\(daysInMonth) in \(monthName)")
-                    .font(.caption)
-                    .foregroundStyle(Color.groveTextSecondary)
-            }
-
-            // Progress bar
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.groveSage.opacity(0.15))
-                        .frame(height: 8)
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.groveSage)
-                        .frame(width: geo.size.width * min(progress, 1.0), height: 8)
-                }
-            }
-            .frame(height: 8)
-
-            // Weekly dots for current month
-            let weeks = creatineWeeklyDots(calendar: calendar, today: today, startOfMonth: startOfMonth, dayOfMonth: dayOfMonth)
-            HStack(spacing: 3) {
-                ForEach(Array(weeks.enumerated()), id: \.offset) { _, logged in
-                    Circle()
-                        .fill(logged ? Color.groveSage : Color.groveSage.opacity(0.15))
-                        .frame(width: 6, height: 6)
-                }
-            }
-        }
-        .padding(16)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 3)
-    }
-
-    private func creatineWeeklyDots(calendar: Calendar, today: Date, startOfMonth: Date, dayOfMonth: Int) -> [Bool] {
-        let logDates = Set(creatineLogs.map { calendar.startOfDay(for: $0.date) })
-        return (0..<dayOfMonth).map { offset in
-            let day = calendar.date(byAdding: .day, value: offset, to: startOfMonth)!
-            return logDates.contains(day)
-        }
     }
 
     // MARK: - Section 5: Your Program
@@ -752,6 +543,14 @@ struct ProgressView: View {
 
     // MARK: - Helpers
 
+    private var creatineThisMonth: RhythmCard.Creatine {
+        let calendar = Calendar.current
+        let days = Set(creatineLogs
+            .filter { calendar.isDate($0.date, equalTo: .now, toGranularity: .month) }
+            .map { calendar.startOfDay(for: $0.date) })
+        return .init(logged: days.count, daysSoFar: calendar.component(.day, from: .now))
+    }
+
     private func loadAchievements() {
         if let user = currentUser {
             let newlyUnlocked = AchievementService.checkAndAwardAchievements(for: user, context: modelContext)
@@ -785,45 +584,6 @@ struct ProgressView: View {
         case "rust": return Color.groveMutedRust
         default: return Color.groveSage
         }
-    }
-
-    struct WeekData: Identifiable {
-        let id = UUID()
-        let label: String
-        let count: Int
-    }
-
-    private func weeklyWorkoutCounts(weeksBack: Int) -> [WeekData] {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let weekday = calendar.component(.weekday, from: today)
-        let daysBack = weekday == 1 ? 6 : weekday - 2
-        let currentMonday = calendar.date(byAdding: .day, value: -daysBack, to: today)!
-
-        var data: [WeekData] = []
-        for i in stride(from: weeksBack - 1, through: 0, by: -1) {
-            let weekStart = calendar.date(byAdding: .day, value: -7 * i, to: currentMonday)!
-            let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart)!
-
-            let count = completedWorkouts.filter { workout in
-                guard let date = workout.completedAt else { return false }
-                return date >= weekStart && date < weekEnd
-            }.count
-
-            let label: String
-            if i == 0 {
-                label = "This"
-            } else if i == 1 {
-                label = "Last"
-            } else {
-                let formatter = DateFormatter()
-                formatter.dateFormat = "M/d"
-                label = formatter.string(from: weekStart)
-            }
-
-            data.append(WeekData(label: label, count: count))
-        }
-        return data
     }
 
     struct TemplateDay: Hashable {

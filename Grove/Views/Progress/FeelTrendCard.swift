@@ -127,7 +127,7 @@ struct FeelTrendCard: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 6) {
-                    leafMeter(average)
+                    LeafMeter(average: average)
                     if let change = stats.change {
                         changeLabel(change)
                     }
@@ -138,29 +138,6 @@ struct FeelTrendCard: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
-    }
-
-    /// Five leaves filled to the nearest half.
-    private func leafMeter(_ average: Double) -> some View {
-        HStack(spacing: 3) {
-            ForEach(FeelRating.range, id: \.self) { value in
-                let fill = min(max(average - Double(value - 1), 0), 1)
-                Image(systemName: "leaf.fill")
-                    .font(.footnote)
-                    .foregroundStyle(Color.groveSage.opacity(0.25))
-                    .overlay(alignment: .leading) {
-                        Image(systemName: "leaf.fill")
-                            .font(.footnote)
-                            .foregroundStyle(Color.groveSage)
-                            .mask(alignment: .leading) {
-                                GeometryReader { geo in
-                                    Rectangle().frame(width: geo.size.width * (fill * 2).rounded() / 2)
-                                }
-                            }
-                    }
-            }
-        }
-        .accessibilityHidden(true)
     }
 
     private func changeLabel(_ change: Double) -> some View {
