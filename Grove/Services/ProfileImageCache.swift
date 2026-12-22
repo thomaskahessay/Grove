@@ -36,6 +36,10 @@ enum ProfileImageCache {
         try? (data ?? Data()).write(to: current, options: .atomic)
     }
 
+    static func removeAll() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
     private static func filePrefix(for userID: String) -> String {
         // Apple user IDs are [0-9a-f.]; strip anything else so it's always a safe filename.
         let safe = userID.filter { $0.isLetter || $0.isNumber || $0 == "." }

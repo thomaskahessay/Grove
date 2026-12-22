@@ -4,7 +4,6 @@ import SwiftData
 /// The rarely used end of Settings: the app tour, hidden people, signing out and deleting.
 struct AccountHelpView: View {
     let user: User
-    @Environment(\.modelContext) private var modelContext
     @Environment(CloudKitSocialService.self) private var socialService
     @Environment(CoachMarkManager.self) private var coachMarkManager
 
@@ -56,14 +55,7 @@ struct AccountHelpView: View {
         } message: {
             Text("You'll be signed out and returned to the sign-in screen. Your data will be kept and linked when you sign back in.")
         }
-        .alert("Delete Account?", isPresented: $showingDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                modelContext.delete(user)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This will permanently delete your account, workouts, and all data. This cannot be undone.")
-        }
+        .deleteAccountFlow(isPresented: $showingDeleteConfirm)
     }
 
     private var hiddenPeopleSection: some View {
