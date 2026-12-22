@@ -173,6 +173,8 @@ struct BodyMapGalleryView: View {
             assert(headline(plans: plans, now: wednesday) == "1 workout left in this week's plan.")
             assert(headline(plans: [plans[1]], now: wednesday) == "You finished this week's plan.")
 
+            Self.checkMuscles(all: all, context: context)
+
             // Hand-counted totals for the sample weeks.
             assert(typical[.chest].sets == 12)
             assert(typical[.triceps].sets == 7.5)
@@ -182,6 +184,67 @@ struct BodyMapGalleryView: View {
             assert(typical[.quads].sets == 0 && typical[.quads].lastTrained != nil)
             assert(everything[.glutes].sets == 11 && everything[.hamstrings].sets == 9)
             assert(resting.isResting)
+        }
+
+        private static func checkMuscles(all: [Exercise], context: ModelContext) {
+            // Every built-in has a main muscle, and helper lists never point at a misspelled exercise.
+            let names = Set(all.map(\.name))
+            assert(all.allSatisfy { $0.muscles.main != nil })
+            assert(Set(ExerciseSeeds.supportingMuscles.keys).union(ExerciseSeeds.mainMuscleOverrides.keys).isSubset(of: names))
+            assert(all.allSatisfy { e in Set(e.regionCredits.map(\.region)).count == e.regionCredits.count })
+            // The name guesser is graded against the hand-checked list.
+            for exercise in all where exercise.name != "Landmine Press" {
+                let guess = MuscleProfile.guess(from: exercise.name)
+                if guess?.main != exercise.muscles.main {
+                    print("MUSCLE-MAIN \(exercise.name): \(guess?.summary ?? "nil") vs \(exercise.muscles.summary)")
+                } else if Set(guess?.helpers ?? []) != Set(exercise.muscles.helpers) {
+                    print("MUSCLE-HELP \(exercise.name): \(guess?.summary ?? "nil") vs \(exercise.muscles.summary)")
+                }
+            }
+
+            func custom(_ name: String, _ group: MuscleGroup, _ subgroup: String? = nil) -> Exercise {
+                Exercise(name: name, muscleGroup: group, muscleSubgroup: subgroup, isBuiltIn: false)
+            }
+            // Saved before helpers existed: worked out from the name, but never against the chosen group.
+            assert(custom("Smith Incline Bench", .chest).muscles == .init(main: .chest, helpers: [.triceps, .shoulders]))
+            assert(custom("Trap Bar Deadlift", .fullBody).muscles.main == .back)
+            assert(custom("Cable Row", .biceps).muscles == .init(main: .biceps))
+            assert(custom("Narrow Stance Thing", .fullBody).regionCredits.isEmpty)
+            assert(custom("Machine Thing", .legs, "Glutes").muscles.main == .glutes)
+            // "No helpers" and Full Body picks stick.
+            let picked = custom("Bench Variation", .chest)
+            picked.setMuscles(.init(main: .chest))
+            assert(picked.muscles == .init(main: .chest))
+            for region in BodyRegion.allCases {
+                picked.setMuscles(.init(main: region, helpers: [region == .core ? .back : .core]))
+                assert(picked.muscles == .init(main: region, helpers: [region == .core ? .back : .core]))
+            }
+            picked.setMuscles(.init(main: nil, helpers: [.core, .back]))
+            assert(picked.regionCredits.map(\.credit) == [0.5, 0.5])
+
+            // Round trip through a shared link: the sender's setup wins over the name, built-ins stay local.
+            let mine = custom("Garage Special", .legs)
+            mine.isBodyweight = true
+            mine.setMuscles(.init(main: .glutes, helpers: [.core]))
+            let shared = SharedTemplate(name: "T", category: "Legs", exerciseNames: ["Barbell Squat", "Garage Special", "Cable Leg Curl X", "Mystery"],
+                                        defaultSets: 3, defaultReps: 10, sharedBy: nil,
+                                        exerciseDetails: [all[0], mine].compactMap(SharedExerciseInfo.init(custom:)))
+            assert(shared.exerciseDetails?.count == 1)
+            let received = SharedTemplate.from(url: shared.toURL()!)!
+            func resolve(_ choices: [String: MuscleProfile] = [:]) -> [Exercise] {
+                ExerciseResolver.resolve(names: received.exerciseNames, allExercises: all, context: context, createMissing: true,
+                                         details: received.exerciseDetails ?? [], choices: choices).compactMap(\.exercise)
+            }
+            let imported = resolve()
+            assert(imported.map(\.muscles.main) == [.quads, .glutes, .hamstrings, nil])
+            assert(imported[0].isBuiltIn && imported[1].muscles.helpers == [.core] && imported[1].isBodyweight)
+            assert(resolve(["mystery": .init(main: .calves)])[3].muscles.main == .calves)
+            // Same trip through a feed post, plus a post from an older version with names only.
+            let entry = SharedExerciseInfo(custom: mine)!.feedEntry
+            assert(JSONSerialization.isValidJSONObject(entry))
+            assert(SharedExerciseInfo(feedEntry: entry, name: mine.name) == SharedExerciseInfo(custom: mine))
+            assert(SharedExerciseInfo(feedEntry: ["name": "Old"], name: "Old") == nil)
+            print("MUSCLE-CHECKS-DONE")
         }
     }
 }

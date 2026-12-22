@@ -9,12 +9,14 @@ struct SharedTemplate: Codable, Identifiable, Sendable {
     let defaultSets: Int
     let defaultReps: Int
     let sharedBy: String?          // attribution ("Sarah"), nil for direct shares
+    let exerciseDetails: [SharedExerciseInfo]?  // custom exercises only; nil from older versions
 
     enum CodingKeys: String, CodingKey {
-        case name, category, exerciseNames, defaultSets, defaultReps, sharedBy
+        case name, category, exerciseNames, defaultSets, defaultReps, sharedBy, exerciseDetails
     }
 
-    init(name: String, category: String, exerciseNames: [String], defaultSets: Int, defaultReps: Int, sharedBy: String?) {
+    init(name: String, category: String, exerciseNames: [String], defaultSets: Int, defaultReps: Int, sharedBy: String?,
+         exerciseDetails: [SharedExerciseInfo]? = nil) {
         self.id = UUID()
         self.name = name
         self.category = category
@@ -22,6 +24,7 @@ struct SharedTemplate: Codable, Identifiable, Sendable {
         self.defaultSets = defaultSets
         self.defaultReps = defaultReps
         self.sharedBy = sharedBy
+        self.exerciseDetails = exerciseDetails
     }
 
     init(from decoder: Decoder) throws {
@@ -33,6 +36,8 @@ struct SharedTemplate: Codable, Identifiable, Sendable {
         self.defaultSets = try container.decode(Int.self, forKey: .defaultSets)
         self.defaultReps = try container.decode(Int.self, forKey: .defaultReps)
         self.sharedBy = try container.decodeIfPresent(String.self, forKey: .sharedBy)
+        // Muscle details are a bonus, so a problem in them must not block the import.
+        self.exerciseDetails = try? container.decodeIfPresent([SharedExerciseInfo].self, forKey: .exerciseDetails)
     }
 
     // MARK: - URL Encoding / Decoding
@@ -63,7 +68,8 @@ struct SharedTemplate: Codable, Identifiable, Sendable {
             exerciseNames: exercises.map(\.name),
             defaultSets: 3,
             defaultReps: 10,
-            sharedBy: feedItem.friendName
+            sharedBy: feedItem.friendName,
+            exerciseDetails: exercises.compactMap(\.info)
         )
     }
 

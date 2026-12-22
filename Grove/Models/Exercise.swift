@@ -7,6 +7,9 @@ class Exercise {
     var name: String
     var muscleGroup: MuscleGroup
     var muscleSubgroup: String?
+    /// Helper muscles of a custom exercise as `BodyRegion` keys, or ["none"] if the user picked none.
+    /// Empty means never chosen. Read `muscles` instead, which also covers built-ins and older exercises.
+    var secondaryMuscles: [String] = []
     var isBuiltIn: Bool = true
     var createdBy: User?
 

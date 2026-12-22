@@ -37,6 +37,8 @@ struct SharedExercise: Sendable {
     let setCount: Int
     let summary: String? // e.g. "3×10 @ 135 lbs" when weights are shared
     let isPR: Bool
+    /// Set only for a friend's custom exercises.
+    var info: SharedExerciseInfo? = nil
 }
 
 struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
@@ -104,7 +106,8 @@ struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
             }
 
             let isPR = entry["isPR"] as? Bool ?? false
-            return SharedExercise(name: name, setCount: setCount, summary: summary, isPR: isPR)
+            return SharedExercise(name: name, setCount: setCount, summary: summary, isPR: isPR,
+                                  info: SharedExerciseInfo(feedEntry: entry, name: name))
         }
     }
 
@@ -1078,6 +1081,10 @@ class CloudKitSocialService {
                     .filter { $0.status == .completed }
                     .map { log -> [String: Any] in
                         var entry: [String: Any] = ["name": log.exercise?.name ?? "Exercise"]
+                        // Lets friends import a custom exercise with the right muscles.
+                        if let info = log.exercise.flatMap(SharedExerciseInfo.init(custom:)) {
+                            entry.merge(info.feedEntry) { current, _ in current }
+                        }
                         if workout.shareWeights {
                             entry["sets"] = log.sets.map { ["weight": $0.weight as Any, "reps": $0.reps as Any] }
                         } else {

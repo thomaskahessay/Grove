@@ -49,7 +49,7 @@ struct LiftProgress: Identifiable {
     var id: UUID { exercise.id }
 
     func works(_ region: BodyRegion) -> Bool { exercise.regionCredits.contains { $0.region == region } }
-    func isMain(_ region: BodyRegion) -> Bool { exercise.regionCredits.first?.region == region }
+    func isMain(_ region: BodyRegion) -> Bool { exercise.muscles.main == region }
 
     /// "+10 lbs in 8 weeks", "Even over 8 weeks", or when the lift was last done.
     func trendLabel(unit: String) -> String {

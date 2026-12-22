@@ -12,6 +12,8 @@ struct TemplateImportSheet: View {
     @State private var templateName: String
     @State private var selectedCategory: TemplateCategory
     @State private var createMissing = false
+    /// The user's muscle picks for missing exercises, keyed by lowercased name.
+    @State private var muscleChoices: [String: MuscleProfile] = [:]
     @State private var imported = false
 
     init(sharedTemplate: SharedTemplate) {
@@ -35,7 +37,9 @@ struct TemplateImportSheet: View {
             names: sharedTemplate.exerciseNames,
             allExercises: allExercises,
             context: modelContext,
-            createMissing: false
+            createMissing: false,
+            details: sharedTemplate.exerciseDetails ?? [],
+            choices: muscleChoices
         )
     }
 
@@ -166,9 +170,11 @@ struct TemplateImportSheet: View {
                                             .font(.body)
                                             .foregroundStyle(resolved.exercise != nil ? Color.groveText : Color.groveTextSecondary)
                                         if let exercise = resolved.exercise {
-                                            Text(exercise.muscleGroup.rawValue)
+                                            Text(exercise.muscles.main?.rawValue ?? exercise.muscleGroup.rawValue)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
+                                        } else if createMissing {
+                                            musclePicker(for: resolved)
                                         } else {
                                             Text("Not found")
                                                 .font(.caption)
@@ -182,6 +188,11 @@ struct TemplateImportSheet: View {
                                         Image(systemName: "checkmark.circle.fill")
                                             .font(.body)
                                             .foregroundStyle(Color.groveSage)
+                                    } else if createMissing {
+                                        Image(systemName: "plus.circle.fill")
+                                            .font(.body)
+                                            .foregroundStyle(Color.groveSage)
+                                            .accessibilityLabel("Will be added")
                                     } else {
                                         Image(systemName: "exclamationmark.circle.fill")
                                             .font(.body)
@@ -226,12 +237,37 @@ struct TemplateImportSheet: View {
         }
     }
 
+    /// Shows the muscles a missing exercise will be created with, and lets the main one be changed.
+    private func musclePicker(for resolved: ExerciseResolver.ResolvedExercise) -> some View {
+        let main = Binding<BodyRegion?>(get: { resolved.suggestedMuscles.main }, set: { new in
+            let guess = MuscleProfile.guess(from: resolved.name)
+            muscleChoices[resolved.name.lowercased()] = guess?.main == new ? guess : MuscleProfile(main: new)
+        })
+        return Menu {
+            Picker("Main muscle", selection: main) {
+                ForEach(BodyRegion.allCases) { Text($0.rawValue).tag(BodyRegion?.some($0)) }
+                Text("Full Body").tag(BodyRegion?.none)
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(resolved.suggestedMuscles.summary)
+                    .multilineTextAlignment(.leading)
+                Image(systemName: "chevron.up.chevron.down")
+            }
+            .font(.caption)
+            .foregroundStyle(Color.groveSage)
+        }
+        .accessibilityLabel("Muscles for \(resolved.name): \(resolved.suggestedMuscles.summary)")
+    }
+
     private func importTemplate() {
         let resolved = ExerciseResolver.resolve(
             names: sharedTemplate.exerciseNames,
             allExercises: allExercises,
             context: modelContext,
-            createMissing: createMissing
+            createMissing: createMissing,
+            details: sharedTemplate.exerciseDetails ?? [],
+            choices: muscleChoices
         )
 
         let exerciseIDs = resolved.compactMap { $0.exercise?.id }

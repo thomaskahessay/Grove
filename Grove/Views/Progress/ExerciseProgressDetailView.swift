@@ -17,6 +17,7 @@ struct ExerciseProgressDetailView: View {
     @State private var selectedMetric: ProgressMetric = .maxWeight
     @State private var selectedTimeRange: TimeRange = .threeMonths
     @State private var showingExercisePicker = false
+    @State private var editingMuscles = false
     @State private var searchText = ""
 
     private var currentUser: User? { users.first }
@@ -52,6 +53,7 @@ struct ExerciseProgressDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 exerciseHeader
+                musclesCard
 
                 let dataPoints = getDataPoints(for: activeExercise)
                 let highestWeight = getHighestWeight(for: activeExercise)
@@ -82,6 +84,7 @@ struct ExerciseProgressDetailView: View {
                 selectedExercise = initialExercise
             }
         }
+        .sheet(isPresented: $editingMuscles) { EditMusclesView(exercise: activeExercise) }
         .sheet(isPresented: $showingExercisePicker) {
             ExercisePickerSheet(
                 exercises: exercisesWithHistory,
@@ -125,6 +128,31 @@ struct ExerciseProgressDetailView: View {
             .shadow(color: .black.opacity(0.02), radius: 10, y: 3)
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: - Muscles
+
+    /// What this exercise counts toward on the body map. Custom exercises can be corrected here.
+    private var musclesCard: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Muscles")
+                    .font(.caption)
+                    .foregroundStyle(Color.groveTextSecondary)
+                Text(activeExercise.muscles.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.groveText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            if !activeExercise.isBuiltIn {
+                Button("Edit") { editingMuscles = true }
+                    .font(.subheadline)
+                    .foregroundStyle(Color.groveSage)
+            }
+        }
+        .padding(16)
+        .background(Color.groveCardBackground, in: RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Chart

@@ -12,53 +12,6 @@ enum BodyRegion: String, CaseIterable, Identifiable {
     var isPlural: Bool { ![.chest, .back, .core].contains(self) }
 }
 
-extension Exercise {
-    /// How much one working set counts toward each muscle: 1 for the main one, 0.5 for each helper.
-    /// Empty when the exercise can't be placed on the body, e.g. a custom Full Body exercise.
-    var regionCredits: [(region: BodyRegion, credit: Double)] {
-        // Looked up by name instead of stored, so existing installs need no data migration.
-        var helpers = isBuiltIn ? ExerciseSeeds.supportingMuscles[name] ?? [] : []
-        let main: BodyRegion
-        if let mainRegion {
-            main = mainRegion
-        } else if !helpers.isEmpty {
-            main = helpers.removeFirst()
-        } else {
-            return []
-        }
-        return [(main, 1)] + helpers.filter { $0 != main }.map { ($0, 0.5) }
-    }
-
-    private var mainRegion: BodyRegion? {
-        let subgroup = muscleSubgroup?.lowercased() ?? ""
-        if subgroup.hasPrefix("forearm") || name.localizedCaseInsensitiveContains("wrist curl") {
-            return .forearms
-        }
-        switch muscleGroup {
-        case .chest: return .chest
-        case .back: return .back
-        case .shoulders: return .shoulders
-        case .biceps: return .biceps
-        case .triceps: return .triceps
-        case .core: return .core
-        case .legs: return Self.legRegion(subgroup: subgroup, name: name.lowercased())
-        case .fullBody: return nil
-        }
-    }
-
-    /// Custom leg exercises often have no subgroup (or a free-form one), so the name is checked too.
-    private static func legRegion(subgroup: String, name: String) -> BodyRegion {
-        for text in [subgroup, name] {
-            func has(_ words: String...) -> Bool { words.contains { text.contains($0) } }
-            if has("calf", "calves") { return .calves }
-            if has("hamstring", "leg curl", "romanian", "rdl") { return .hamstrings }
-            if has("glute", "hip thrust", "kickback", "abductor") { return .glutes }
-            if has("quad", "adductor") { return .quads }
-        }
-        return .quads
-    }
-}
-
 /// Completed working sets per muscle over the last 7 days. A rolling week, so the map
 /// doesn't go bare every Monday.
 struct MuscleCoverage {

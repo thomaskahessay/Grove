@@ -202,6 +202,12 @@ struct ExerciseSeeds {
         SeedExercise(name: "Sled Pull", group: .fullBody, subgroup: nil, isCompound: true, sortPriority: 24),
     ]
 
+    /// Built-ins whose main muscle isn't the one their library group suggests. Traps are drawn as part of the back.
+    static let mainMuscleOverrides: [String: BodyRegion] = [
+        "Shrugs": .back, "Dumbbell Shrugs": .back, // Traps, listed under Shoulders
+        "Face Pulls": .shoulders,                  // Rear delts, like Cable Face Pull
+    ]
+
     /// Supporting muscles for built-in exercises, credited at half a set on the body map.
     /// Full Body entries list every region worked; the first one counts as the primary.
     static let supportingMuscles: [String: [BodyRegion]] = {
@@ -229,9 +235,11 @@ struct ExerciseSeeds {
         // Back
         tag(["Deadlift"], [.hamstrings, .glutes, .forearms])
         tag(["Snatch Grip Deadlift"], [.hamstrings, .glutes, .forearms])
-        tag(["Rack Pulls"], [.glutes, .forearms])
+        tag(["Rack Pulls"], [.hamstrings, .glutes, .forearms])
+        tag(["Hyperextensions", "Back Extensions", "Reverse Hyperextension"], [.glutes, .hamstrings])
+        tag(["Shrugs", "Dumbbell Shrugs"], [.forearms])
         tag(["Good Mornings"], [.hamstrings, .glutes])
-        tag(["Barbell Row", "Pendlay Row", "Dumbbell Row", "Seated Cable Row", "T-Bar Row",
+        tag(["Barbell Row", "Pendlay Row", "Dumbbell Row", "Seated Cable Row", "Single Arm Cable Row", "T-Bar Row",
              "Meadows Row", "Chest Supported Row", "Inverted Row", "Seal Row"], row)
         tag(["Kroc Row"], [.biceps, .shoulders, .forearms])
         tag(["Pull-Ups", "Chin-Ups", "Wide Grip Pull-Ups", "Neutral Grip Pull-Ups"], pullUp)
@@ -242,6 +250,10 @@ struct ExerciseSeeds {
              "Seated Dumbbell Press", "Machine Shoulder Press"], overhead)
         tag(["Push Press"], [.triceps, .quads])
         tag(["Upright Row"], [.back, .biceps])
+        tag(["Face Pulls", "Cable Face Pull", "Rear Delt Flyes", "Reverse Pec Deck", "Band Pull Apart"], [.back])
+
+        // Biceps
+        tag(["Hammer Curl", "Cable Hammer Curl", "Reverse Curl", "Zottman Curl"], [.forearms])
 
         // Triceps
         tag(["Close Grip Bench Press", "Tricep Dips", "Diamond Push-Ups"], tricepPress)
@@ -255,9 +267,10 @@ struct ExerciseSeeds {
         tag(["Bulgarian Split Squat", "Lunges", "Walking Lunges", "Reverse Lunges"], lunge)
         tag(["Romanian Deadlift", "Stiff Leg Deadlift", "Single Leg Romanian Deadlift"], hinge)
         tag(["Glute Ham Raise"], [.glutes])
-        tag(["Hip Thrust", "Barbell Hip Thrust"], [.hamstrings])
+        tag(["Hip Thrust", "Barbell Hip Thrust", "Glute Bridge", "Cable Pull Through"], [.hamstrings])
+        tag(["Copenhagen Plank"], [.core])
         tag(["Step Ups"], [.quads])
-        tag(["Sumo Deadlift"], [.quads, .hamstrings, .back])
+        tag(["Sumo Deadlift"], [.quads, .hamstrings, .back, .forearms])
 
         // Full Body (first region is the primary)
         tag(["Clean and Press"], [.shoulders, .quads, .glutes, .back, .triceps])

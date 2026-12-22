@@ -53,16 +53,17 @@ struct DayPlanSheet: View {
     }
 
     private func sharedTemplate(for template: WorkoutTemplate) -> SharedTemplate {
-        let exerciseNames = template.exerciseIDs.compactMap { id in
-            allExercises.first { $0.id == id }?.name
+        let exercises = template.exerciseIDs.compactMap { id in
+            allExercises.first { $0.id == id }
         }
         return SharedTemplate(
             name: template.name,
             category: template.category.rawValue,
-            exerciseNames: exerciseNames,
+            exerciseNames: exercises.map(\.name),
             defaultSets: template.defaultSets,
             defaultReps: template.defaultReps,
-            sharedBy: nil
+            sharedBy: nil,
+            exerciseDetails: exercises.compactMap(SharedExerciseInfo.init(custom:))
         )
     }
 

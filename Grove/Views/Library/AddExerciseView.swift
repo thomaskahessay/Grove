@@ -11,7 +11,10 @@ struct AddExerciseView: View {
     var onCreated: ((Exercise) -> Void)?
 
     @State private var name: String
-    @State private var muscleGroup: MuscleGroup
+    @State private var muscles: MuscleProfile
+    /// Until the user picks muscles themselves, they follow the name being typed.
+    @State private var hasPickedMuscles = false
+    private let fallbackMuscles: MuscleProfile
     @State private var muscleSubgroup = ""
     @State private var isBodyweight = false
     @State private var isCompound = false
@@ -22,7 +25,8 @@ struct AddExerciseView: View {
         onCreated: ((Exercise) -> Void)? = nil
     ) {
         _name = State(initialValue: prefillName)
-        _muscleGroup = State(initialValue: initialMuscleGroup)
+        fallbackMuscles = MuscleProfile(group: initialMuscleGroup)
+        _muscles = State(initialValue: MuscleProfile.guess(from: prefillName) ?? MuscleProfile(group: initialMuscleGroup))
         self.onCreated = onCreated
     }
 
@@ -43,14 +47,9 @@ struct AddExerciseView: View {
             Form {
                 Section {
                     TextField("Exercise name", text: $name)
-
-                    Picker("Muscle Group", selection: $muscleGroup) {
-                        ForEach(MuscleGroup.allCases, id: \.self) { group in
-                            Text(group.rawValue).tag(group)
+                        .onChange(of: name) { _, new in
+                            if !hasPickedMuscles { muscles = MuscleProfile.guess(from: new) ?? fallbackMuscles }
                         }
-                    }
-
-                    TextField("Subgroup (optional)", text: $muscleSubgroup)
 
                     Toggle("Bodyweight exercise", isOn: $isBodyweight)
 
@@ -66,13 +65,19 @@ struct AddExerciseView: View {
                     }
                 }
 
-                Section {
-                    HStack {
-                        Image(systemName: "info.circle")
-                            .foregroundStyle(Color.groveSage)
-                        Text("Examples of subgroups: Upper Chest, Long Head, Quads, Obliques")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                MusclePickerSection(muscles: Binding(get: { muscles }, set: { new in
+                    // The picker can write its current value back; only a change is a choice.
+                    guard new != muscles else { return }
+                    hasPickedMuscles = true
+                    muscles = new
+                }))
+
+                // Leg and forearm exercises already say which muscle they're for.
+                if muscles.main != nil, muscles.requiredSubgroup == nil {
+                    Section {
+                        TextField("Area (optional)", text: $muscleSubgroup)
+                    } footer: {
+                        Text("For example Upper Chest, Long Head or Obliques.")
                     }
                 }
             }
@@ -99,13 +104,14 @@ struct AddExerciseView: View {
         let subgroup = muscleSubgroup.trimmingCharacters(in: .whitespaces)
         let exercise = Exercise(
             name: trimmedName,
-            muscleGroup: muscleGroup,
-            muscleSubgroup: subgroup.isEmpty ? nil : subgroup,
+            muscleGroup: muscles.muscleGroup,
+            muscleSubgroup: muscles.requiredSubgroup ?? (subgroup.isEmpty || muscles.main == nil ? nil : subgroup),
             isBuiltIn: false,
             isCompound: isCompound,
             sortPriority: isCompound ? 30 : 60,
             isBodyweight: isBodyweight
         )
+        exercise.secondaryMuscles = muscles.storedHelpers
         exercise.createdBy = users.first
         modelContext.insert(exercise)
         onCreated?(exercise)
