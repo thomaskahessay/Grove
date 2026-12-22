@@ -11,7 +11,7 @@ struct GrowthSection: View {
     @State private var selection: BodyRegion?
 
     var body: some View {
-        MuscleGrowthCard(coverage: coverage, selection: $selection)
+        MuscleGrowthCard(coverage: coverage, strength: MuscleStrength(lifts: lifts), unit: unit, selection: $selection)
         LiftsCard(lifts: lifts, unit: unit, selection: $selection, openLift: openLift, showAllLifts: showAllLifts)
     }
 }

@@ -176,6 +176,7 @@ struct BodyMapGalleryView: View {
             assert(headline(plans: [plans[1]], now: wednesday) == "You finished this week's plan.")
 
             Self.checkMuscles(all: all, context: context)
+            Self.checkStrength(all: all)
 
             // Hand-counted totals for the sample weeks.
             assert(typical[.chest].sets == 12)
@@ -245,6 +246,60 @@ struct BodyMapGalleryView: View {
             assert(live([body(12), added(30, 5)], records: [body(10), added(25, 5)], bodyweight: true)
                    == [0: "+2 reps over your best", 1: "+5 lbs over your best"], "Separate records")
             assert(live([(20, 30, .assisted)], records: [body(10), added(25, 5)], bodyweight: true).isEmpty)
+        }
+
+        /// Each history is (days ago, weight, reps), oldest first.
+        private static func checkStrength(all: [Exercise]) {
+            typealias Entry = (daysAgo: Int, weight: Double, reps: Int)
+            func sessions(_ entries: [Entry], _ mode: BodyweightModifier = .none) -> [LiftProgress.Session] {
+                entries.map { .init(date: Calendar.current.date(byAdding: .day, value: -$0.daysAgo, to: .now)!,
+                                    weight: $0.weight, reps: $0.reps, mode: mode) }
+            }
+            /// The gain's label, "weaker", or nil.
+            func trend(_ entries: [Entry], _ mode: BodyweightModifier = .none) -> String? {
+                switch StrengthTrend(sessions: sessions(entries, mode)) {
+                case .stronger(let gain): gain.label(unit: "lbs")
+                case .weaker: "weaker"
+                case nil: nil
+                }
+            }
+            /// Weekly sessions ending yesterday.
+            func weekly(_ sets: [(Double, Int)]) -> [Entry] {
+                sets.enumerated().map { (1 + 7 * (sets.count - 1 - $0.offset), $0.element.0, $0.element.1) }
+            }
+
+            assert(trend(weekly([(135, 5), (135, 5), (140, 5), (145, 5), (145, 5), (145, 5)])) == "went from 135 lbs × 5 to 145 lbs × 5 in 5 weeks")
+            assert(trend(weekly([(135, 5), (135, 5), (135, 6), (135, 8), (135, 8), (135, 8)])) == "went from 135 lbs × 5 to 135 lbs × 8 in 5 weeks", "Reps count")
+            assert(trend(weekly([(135, 5), (135, 5), (135, 5), (135, 5), (135, 5), (185, 5)])) == nil, "One great day")
+            assert(trend(weekly([(135, 5), (135, 5), (140, 5), (150, 5), (150, 5), (95, 5)])) == "went from 135 lbs × 5 to 150 lbs × 5 in 4 weeks", "One bad day")
+            assert(trend(weekly([(95, 5), (150, 5), (150, 5), (150, 5), (150, 5), (150, 5)])) == nil, "A weak first day")
+            assert(trend(weekly([(135, 5), (135, 5), (150, 5), (150, 5)])) == nil, "Too few sessions")
+            assert(trend([(12, 135, 5), (10, 135, 5), (8, 150, 5), (5, 150, 5), (1, 150, 5)]) == nil, "Too short")
+            assert(trend([(55, 135, 5), (50, 135, 5), (45, 150, 5), (30, 150, 5), (25, 150, 5)]) == nil, "Dropped lift")
+            assert(trend(weekly([(135, 5), (135, 5), (135, 5), (135, 5), (135, 5), (135, 5)])) == nil, "No change")
+            assert(trend(weekly([(135, 10), (135, 10), (140, 5), (145, 4), (145, 4), (145, 4)])) == nil, "Heavier, but far fewer reps")
+            assert(trend(weekly([(100, 5), (100, 5), (80, 15), (80, 15), (80, 15), (80, 15)])) == nil, "Lighter for more reps")
+            assert(trend(weekly([(150, 5), (150, 5), (140, 5), (130, 5), (130, 5), (130, 5)])) == "weaker")
+            assert(trend(weekly([(60, 5), (60, 5), (60, 5), (135, 5), (135, 5), (135, 5)])) == nil, "Switched from kg to lbs")
+            assert(trend(weekly([(0, 8), (0, 8), (0, 10), (0, 12), (0, 12), (0, 12)]), .bodyweight) == "went from 8 reps to 12 reps in 5 weeks")
+            assert(trend(weekly([(50, 8), (50, 8), (40, 8), (30, 8), (30, 8), (30, 8)]), .assisted) == "went from 50 lbs assist × 8 to 30 lbs assist × 8 in 5 weeks")
+            assert(trend(weekly([(10, 10), (10, 10), (15, 4), (15, 4), (15, 4), (15, 4)]), .weighted) == nil)
+
+            func lift(_ name: String, _ entries: [Entry]) -> LiftProgress {
+                let trend = sessions(entries)
+                return LiftProgress(exercise: all.first { $0.name == name }!, workoutCount: trend.count, lastDone: trend.last!.date,
+                                    best: trend.last!, trend: trend, isNewPR: false)
+            }
+            let up = weekly([(100, 8), (100, 8), (110, 8), (120, 8), (120, 8), (120, 8)])
+            let down = weekly([(120, 8), (120, 8), (110, 8), (100, 8), (100, 8), (100, 8)])
+            let bench = lift("Barbell Bench Press", up)
+            let strength = MuscleStrength(lifts: [bench, lift("Barbell Squat", up), lift("Barbell Row", up)])
+            assert(strength.summary == "Getting stronger lately: chest, back and quads")
+            assert(strength[.triceps] == nil, "Helpers get no credit")
+            assert(MuscleStrength(lifts: [bench, lift("Incline Dumbbell Press", down)]).summary == nil, "Mixed signals")
+            assert(MuscleStrength(lifts: [bench, lift("Incline Dumbbell Press", up)])[.chest]?.otherLifts == 1)
+            assert(MuscleStrength(lifts: []).summary == nil)
+            print("STRENGTH-CHECKS-DONE")
         }
 
         private static func checkMuscles(all: [Exercise], context: ModelContext) {

@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// Sets per muscle, shown as growth on Grove's body map. Tap a muscle for what worked it.
+/// Sets per muscle, shown as growth on Grove's body map, and which muscles are getting stronger.
+/// Tap a muscle for what worked it.
 struct MuscleGrowthCard: View {
     let coverage: MuscleCoverage
+    let strength: MuscleStrength
+    let unit: String
     @Binding var selection: BodyRegion?
 
     var body: some View {
@@ -29,6 +32,13 @@ struct MuscleGrowthCard: View {
 
             BodyMapLegend()
                 .frame(maxWidth: .infinity)
+
+            if let summary = strength.summary {
+                Label(summary, systemImage: "arrow.up.right")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.groveSage)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             detail
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,6 +80,15 @@ struct MuscleGrowthCard: View {
                     Text("and \(muscle.exercises.count - 4) more")
                 }
                 Text(lastTrainedLabel(muscle.lastTrained))
+
+                if let proof = strength[selection] {
+                    Divider()
+                    Label("\(selection.rawValue) \(selection.isPlural ? "are" : "is") getting stronger", systemImage: "arrow.up.right")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.groveSage)
+                    Text(proofLabel(proof))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .font(.caption)
             .foregroundStyle(Color.groveTextSecondary)
@@ -79,6 +98,12 @@ struct MuscleGrowthCard: View {
                 .font(.caption)
                 .foregroundStyle(Color.groveTextSecondary)
         }
+    }
+
+    private func proofLabel(_ proof: MuscleStrength.Proof) -> String {
+        let label = "\(proof.exerciseName) \(proof.gain.label(unit: unit))."
+        guard proof.otherLifts > 0 else { return label }
+        return label + " \(proof.otherLifts) more \(proof.otherLifts == 1 ? "lift is" : "lifts are") up too."
     }
 
     private func lastTrainedLabel(_ date: Date?) -> String {
