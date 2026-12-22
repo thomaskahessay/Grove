@@ -134,15 +134,17 @@ struct SharedWorkoutItem: Identifiable, Sendable, Hashable {
         let allSameWeight = Set(weights).count == 1
         let allSameReps = Set(reps).count == 1
 
+        func format(_ weight: Double) -> String {
+            weight == floor(weight) ? "\(Int(weight))" : String(format: "%.1f", weight)
+        }
+
         if allSameWeight && allSameReps {
-            let w = weights[0] == floor(weights[0]) ? "\(Int(weights[0]))" : String(format: "%.1f", weights[0])
-            return "\(sets.count)×\(reps[0]) @ \(w) \(unit)"
+            return "\(sets.count)×\(reps[0]) @ \(format(weights[0])) \(unit)"
         } else if allSameWeight {
-            let w = weights[0] == floor(weights[0]) ? "\(Int(weights[0]))" : String(format: "%.1f", weights[0])
-            return "\(w) \(unit) · \(reps.map(String.init).joined(separator: ","))"
+            return "\(format(weights[0])) \(unit) · \(reps.map(String.init).joined(separator: ","))"
         } else {
             guard let minW = weights.min(), let maxW = weights.max() else { return nil }
-            return "\(sets.count) sets · \(Int(minW))-\(Int(maxW)) \(unit)"
+            return "\(sets.count) sets · \(format(minW))-\(format(maxW)) \(unit)"
         }
     }
 }

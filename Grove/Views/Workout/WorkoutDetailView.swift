@@ -51,11 +51,15 @@ struct WorkoutDetailView: View {
         }
     }
 
+    private var unitLabel: String {
+        workout.user?.preferredUnits == .metric ? "kg" : "lbs"
+    }
+
     private var formattedVolume: String {
         if totalVolume >= 1000 {
-            return String(format: "%.1fk lbs", totalVolume / 1000)
+            return String(format: "%.1fk", totalVolume / 1000) + " \(unitLabel)"
         } else {
-            return String(format: "%.0f lbs", totalVolume)
+            return String(format: "%.0f", totalVolume) + " \(unitLabel)"
         }
     }
 
@@ -229,7 +233,6 @@ struct WorkoutDetailView: View {
     // MARK: - Share Image Rendering
 
     private func prepareShareImage() {
-        let unitLabel = workout.user?.preferredUnits == .metric ? "kg" : "lbs"
         let prs = workoutPRs
         let prSetIDs = Set(prs.compactMap(\.setLogID))
         let card = WorkoutShareCardView(
@@ -354,7 +357,7 @@ struct WorkoutDetailView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(workoutPRs, id: \.id) { pr in
-                        PRCard(pr: pr, unitLabel: workout.user?.preferredUnits == .metric ? "kg" : "lbs")
+                        PRCard(pr: pr, unitLabel: unitLabel)
                     }
                 }
                 .padding(.horizontal)
@@ -375,7 +378,7 @@ struct WorkoutDetailView: View {
             VStack(spacing: 0) {
                 let prSetIDSet = Set(workoutPRs.compactMap(\.setLogID))
                 ForEach(Array(sortedExercises.enumerated()), id: \.element.id) { index, exerciseLog in
-                    ExerciseDetailRow(exerciseLog: exerciseLog, prSetIDs: prSetIDSet)
+                    ExerciseDetailRow(exerciseLog: exerciseLog, unitLabel: unitLabel, prSetIDs: prSetIDSet)
 
                     if index < sortedExercises.count - 1 {
                         Divider()
@@ -475,6 +478,7 @@ private struct PRCard: View {
 
 private struct ExerciseDetailRow: View {
     let exerciseLog: ExerciseLog
+    let unitLabel: String
     var prSetIDs: Set<UUID> = []
 
     @State private var showingNoteEditor = false
@@ -540,7 +544,7 @@ private struct ExerciseDetailRow: View {
             if !completedSets.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(completedSets, id: \.id) { setLog in
-                        SetDetailRow(setLog: setLog, isPR: prSetIDs.contains(setLog.id))
+                        SetDetailRow(setLog: setLog, unitLabel: unitLabel, isPR: prSetIDs.contains(setLog.id))
                     }
                 }
                 .padding(.leading, 28)
@@ -641,6 +645,7 @@ private struct NoteEditorSheet: View {
 
 private struct SetDetailRow: View {
     let setLog: SetLog
+    let unitLabel: String
     var isPR: Bool = false
 
     private var weightText: String {
@@ -665,7 +670,7 @@ private struct SetDetailRow: View {
                 .opacity(setLog.isWarmup ? 0.6 : 1)
                 .frame(width: 50, alignment: .leading)
 
-            Text("\(weightText) lbs")
+            Text("\(weightText) \(unitLabel)")
                 .font(.caption)
                 .fontWeight(.medium)
                 .foregroundStyle(setLog.isWarmup ? Color.secondary : Color.groveText)

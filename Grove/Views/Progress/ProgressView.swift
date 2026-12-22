@@ -414,8 +414,6 @@ enum ProgressMetric: String, CaseIterable {
         case .totalVolume: return "Volume"
         }
     }
-
-    var unit: String { "lbs" }
 }
 
 enum TimeRange: String, CaseIterable {

@@ -434,6 +434,7 @@ struct ActiveWorkoutView: View {
 struct ExerciseFullScreenCard: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var users: [User]
+    private var unitLabel: String { users.first?.preferredUnits == .metric ? "kg" : "lbs" }
     @Bindable var exerciseLog: ExerciseLog
     let onStartTimer: (UUID) -> Void
     var restTimerAfterSetID: UUID? = nil
@@ -549,7 +550,7 @@ struct ExerciseFullScreenCard: View {
                                         .font(.caption)
                                         .fontWeight(.medium)
                                 } else {
-                                    Text("PR: \(pr.weight.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(pr.weight)) : String(format: "%.1f", pr.weight)) lbs x \(pr.reps)")
+                                    Text("PR: \(pr.weight.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(pr.weight)) : String(format: "%.1f", pr.weight)) \(unitLabel) x \(pr.reps)")
                                         .font(.caption)
                                         .fontWeight(.medium)
                                 }
@@ -594,7 +595,7 @@ struct ExerciseFullScreenCard: View {
                        !sortedSets.contains(where: { $0.isCompleted && !$0.isWarmup }) {
                         PlateauBannerView(
                             deloadWeight: deloadWeight,
-                            unitLabel: users.first?.preferredUnits == .metric ? "kg" : "lbs",
+                            unitLabel: unitLabel,
                             onAccept: { applyDeload(deloadWeight) },
                             onDismiss: {
                                 withAnimation { exerciseLog.deloadSuggestedWeight = nil }
@@ -663,6 +664,7 @@ struct ExerciseFullScreenCard: View {
                             SetRowView(
                                 setLog: setLog,
                                 setNumber: workingSetNumber(for: index),
+                                unitLabel: unitLabel,
                                 onComplete: { setID in onStartTimer(setID) },
                                 onUncomplete: { setID in
                                     if restTimerAfterSetID == setID {
@@ -1021,6 +1023,7 @@ struct SetRowView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Bindable var setLog: SetLog
     let setNumber: Int
+    let unitLabel: String
     let onComplete: (UUID) -> Void
     let onUncomplete: ((UUID) -> Void)?
     let onRemove: (() -> Void)?
@@ -1079,7 +1082,7 @@ struct SetRowView: View {
         var parts: [String] = []
         if !showBodyweightOnly, let w = lastSessionWeight {
             let weightStr = w.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(w)) : String(format: "%.1f", w)
-            parts.append("\(weightStr) lbs")
+            parts.append("\(weightStr) \(unitLabel)")
         }
         if let r = lastSessionReps {
             parts.append("\(r) reps")
@@ -1278,7 +1281,7 @@ struct SetRowView: View {
                         let weightStr = weightDelta.truncatingRemainder(dividingBy: 1) == 0
                             ? "\(sign)\(Int(weightDelta))"
                             : "\(sign)\(String(format: "%.1f", weightDelta))"
-                        Text("\(weightStr) lbs")
+                        Text("\(weightStr) \(unitLabel)")
                             .font(.caption2)
                             .fontWeight(.medium)
                             .foregroundStyle(weightDelta > 0 ? Color.groveSage : Color.groveMutedRust)

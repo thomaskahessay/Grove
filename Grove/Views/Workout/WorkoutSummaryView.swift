@@ -11,6 +11,7 @@ struct WorkoutSummaryView: View {
     let workout: Workout
 
     private var user: User? { users.first }
+    private var unitLabel: String { user?.preferredUnits == .metric ? "kg" : "lbs" }
     @State private var showSharingOptions = false
 
     private var prExerciseNames: Set<String> {
@@ -291,12 +292,11 @@ struct WorkoutSummaryView: View {
                 )
             } else {
                 let w = pr.weight == floor(pr.weight) ? "\(Int(pr.weight))" : String(format: "%.1f", pr.weight)
-                let units = workout.user?.preferredUnits == .metric ? "kg" : "lbs"
                 return PRCardData(
                     id: "\(result.exercise.id)-pr",
                     exerciseName: result.exercise.name,
                     typeLabel: "New PR",
-                    displayValue: "\(w) \(units) x \(pr.reps)"
+                    displayValue: "\(w) \(unitLabel) x \(pr.reps)"
                 )
             }
         }
@@ -536,7 +536,7 @@ struct WorkoutSummaryView: View {
     private func summaryRow(_ exerciseLog: ExerciseLog) -> some View {
         let exerciseID = exerciseLog.exercise?.id
         let pr = sessionManager.newPRs.first { $0.exercise.id == exerciseID }
-        return ExerciseSummaryRow(exerciseLog: exerciseLog, prSetID: pr?.newPR.setLogID)
+        return ExerciseSummaryRow(exerciseLog: exerciseLog, unitLabel: unitLabel, prSetID: pr?.newPR.setLogID)
     }
 
     private var notesSection: some View {
@@ -661,6 +661,7 @@ struct ComparisonCard: View {
 
 struct ExerciseSummaryRow: View {
     let exerciseLog: ExerciseLog
+    let unitLabel: String
     /// The set that set a new PR, from `PRDetectionService` (all-time best, baselines
     /// excluded), so the row matches the PR cards above it. Nil when there's no new PR.
     let prSetID: UUID?
@@ -889,9 +890,9 @@ struct ExerciseSummaryRow: View {
 
     private func formatVolume(_ volume: Double) -> String {
         if volume >= 1000 {
-            return String(format: "%.1fk lbs", volume / 1000)
+            return String(format: "%.1fk", volume / 1000) + " \(unitLabel)"
         }
-        return String(format: "%.0f lbs", volume)
+        return String(format: "%.0f", volume) + " \(unitLabel)"
     }
 }
 
@@ -934,62 +935,6 @@ private struct SummaryPRCard: View {
         }
         .padding(12)
         .frame(width: 140, alignment: .leading)
-        .background(Color.groveTerracotta.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-}
-
-// MARK: - PR Row
-
-struct PRRow: View {
-    let exerciseName: String
-    let type: String
-    var weight: Double?
-    var reps: Int?
-    var value: Double?
-
-    private var displayValue: String {
-        if let value = value {
-            // Estimated 1RM - show calculated value
-            if value == floor(value) {
-                return "\(Int(value)) lbs"
-            }
-            return String(format: "%.1f lbs", value)
-        } else if let weight = weight, let reps = reps {
-            // Max weight - show weight × reps
-            if weight == floor(weight) {
-                return "\(Int(weight)) × \(reps)"
-            }
-            return String(format: "%.1f × %d", weight, reps)
-        }
-        return "—"
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "star.fill")
-                .font(.caption)
-                .foregroundStyle(Color.groveTerracotta)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(exerciseName)
-                    .font(.body)
-                    .fontWeight(.medium)
-                    .foregroundStyle(Color.groveText)
-
-                Text(type)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            Text(displayValue)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundStyle(Color.groveTerracotta)
-        }
-        .padding()
         .background(Color.groveTerracotta.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
